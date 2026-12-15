@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner() {
+      return request.auth != null
+        && request.auth.token.email in [
+          'REPLACE_WITH_OWNER_EMAIL_1',
+          'REPLACE_WITH_OWNER_EMAIL_2'
+        ];
+    }
+
+    match /shop/{document} {
+      allow read: if true;
+      allow write: if owner();
+    }
+
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if owner();
+    }
+
+    match /orders/{orderId} {
+      allow create: if
+        request.resource.data.keys().hasOnly([
+          'name','phone','address','note','items','total','at',
+          'status','payment','whatsappConsent'
+        ])
+        && request.resource.data.keys().hasAll([
+          'name','phone','address','note','items','total','at',
+          'status','payment','whatsappConsent'
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.phone is string
+        && request.resource.data.phone.matches('^[0-9]{11,15}$')
+        && request.resource.data.address is string
+        && request.resource.data.address.size() > 0
+        && request.resource.data.address.size() <= 350
+        && request.resource.data.note is string
+        && request.resource.data.note.size() <= 350
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0
+        && request.resource.data.items.size() <= 50
+        && request.resource.data.total is number
+        && request.resource.data.total >= 0
+        && request.resource.data.status == 'new'
+        && request.resource.data.payment == 'cod'
+        && request.resource.data.whatsappConsent == true
+        && request.resource.data.at == request.time;
+
+      allow read, update, delete: if owner();
+    }
+  }
+}

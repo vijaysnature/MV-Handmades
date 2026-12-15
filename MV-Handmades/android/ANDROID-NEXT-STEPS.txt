@@ -1,0 +1,11 @@
+Android manager source was supplied separately in the original upload. Keep your existing MainActivity.kt and AndroidManifest.xml for now.
+
+Before generating an APK:
+1. Create/open an Android Studio project with package com.mvhandmades.orders.
+2. Add the Firebase Android app in the same Firebase project.
+3. Download google-services.json into app/.
+4. Add Firebase Auth, Firestore and WorkManager dependencies.
+5. Add the Google Services Gradle plugin.
+6. Compile and test on Android 12 and Android 17.
+
+This rebuilt web bundle does not include a verified APK or a fully tested Android Gradle wrapper. Do not treat the Kotlin source alone as an installable app.
