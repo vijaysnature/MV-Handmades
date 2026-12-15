@@ -4,8 +4,8 @@ service cloud.firestore {
     function owner() {
       return request.auth != null
         && request.auth.token.email in [
-          'REPLACE_WITH_OWNER_EMAIL_1',
-          'REPLACE_WITH_OWNER_EMAIL_2'
+          'vijayaganapathi0310@gmail.com',
+          'megalac30@gmail.com'
         ];
     }
 
