@@ -1,213 +1,1147 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="MV Handmades — handmade resin art, gifts and keepsakes.">
-<title>MV Handmades</title><link rel="icon" href="logo.png">
+<title>MV Handmades</title>
+<link rel="icon" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
+
 <style>
-:root{--accent:#8a4b1f;--bg:#fbf1df;--ink:#3b3820;--surface:#fffaf1;--radius:18px;--font:'DM Sans',sans-serif;--head:'Fraunces',serif}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font)}
-button,input,textarea{font:inherit}button{cursor:pointer}header{padding:28px clamp(16px,5vw,60px);display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:14px}.brand img{width:76px;height:76px;border-radius:50%;object-fit:cover}.brand h1{font:700 clamp(2rem,5vw,3.3rem)/1 var(--head);margin:0}.brand p{margin:7px 0 0;opacity:.75}
-.actions{display:flex;gap:10px}.btn,.ghost{border:0;border-radius:999px;padding:11px 19px;font-weight:700}.btn{background:var(--accent);color:white}.ghost{background:transparent;border:1px solid #8a4b1f66;color:var(--ink)}
-#announcement{background:var(--accent);color:white;text-align:center;padding:9px 16px;font-weight:600}
-#hero{width:calc(100% - 2*clamp(16px,5vw,60px));max-height:350px;object-fit:cover;border-radius:var(--radius);display:block;margin:0 auto 28px}
-.intro{padding:0 clamp(16px,5vw,60px) 20px}.intro h2{font:600 2rem var(--head);margin:0}.intro p{max-width:70ch;margin:5px 0}
-main{padding:16px clamp(16px,5vw,60px) 60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:22px}
-.card{background:var(--surface);border:1px solid #4b371b20;border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 25px #3b2b1710}
-.card img,.placeholder{width:100%;aspect-ratio:1;object-fit:cover}.placeholder{background:linear-gradient(135deg,#e9c9a1,#f8ead4,#9bb4a7);display:grid;place-items:center;font-size:3rem}
-.card-body{padding:15px;display:flex;flex-direction:column;gap:7px;flex:1}.card h3{font:600 1.35rem var(--head);margin:0}.desc{opacity:.75;min-height:2.8em}.price{font-weight:700;color:var(--accent);font-size:1.15rem}.card .btn{margin-top:auto}
-footer{border-top:1px solid #4b371b25;padding:24px clamp(16px,5vw,60px);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}footer a{color:var(--accent);font-weight:700}
-dialog{border:0;border-radius:20px;padding:22px;width:min(560px,94vw);max-height:90vh;overflow:auto;background:var(--surface);color:var(--ink);box-shadow:0 20px 70px #0005}dialog::backdrop{background:#0009}
-label{display:block;font-weight:600;font-size:.9rem;margin:12px 0 5px}input,textarea,select{width:100%;padding:11px 12px;border:1px solid #65543b55;border-radius:11px;background:white;color:#211b13}textarea{resize:vertical}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.modal-actions{display:flex;justify-content:space-between;gap:10px;margin-top:18px}.modal-actions>*{flex:1}.cart-line{display:grid;grid-template-columns:1fr auto auto;gap:9px;align-items:center;padding:9px 0;border-bottom:1px solid #0001}.small{padding:5px 10px}.total{text-align:right;font-size:1.2rem;font-weight:700;margin:14px 0}.note{font-size:.87rem;opacity:.8}.consent{display:flex;align-items:flex-start;gap:9px;margin-top:14px}.consent input{width:auto;margin-top:5px}.consent label{margin:0;font-weight:400}.status{padding:12px;border-radius:12px;background:#e6f4e9;color:#14532d;margin-top:12px}
-#adminDialog{width:min(760px,96vw)}.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.admin-grid .full{grid-column:1/-1}fieldset{border:1px solid #6b563533;border-radius:14px;margin:12px 0;padding:12px}fieldset legend{font-weight:700}
+:root {
+  --accent:#8b5cf6;
+  --bg:#eee9fb;
+  --ink:#302a43;
+  --surface:rgba(255,255,255,.085);
+  --glass:rgba(255,255,255,.045);
+  --glass-strong:rgba(255,255,255,.16);
+  --glass-border:rgba(255,255,255,.48);
+  --radius:26px;
+  --font:'DM Sans',sans-serif;
+  --head:'Fraunces',serif;
+  --shadow:0 22px 52px rgba(72,55,112,.13),
+           0 5px 18px rgba(255,255,255,.16),
+           inset 0 1.5px 0 rgba(255,255,255,.76),
+           inset 0 -1px 0 rgba(255,255,255,.16);
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+
+body{
+  margin:0;
+  min-height:100vh;
+  color:var(--ink);
+  font:16px/1.55 var(--font);
+  background:
+    radial-gradient(ellipse at 12% 8%,rgba(255,255,255,.92),transparent 32%),
+    radial-gradient(ellipse at 88% 12%,rgba(196,177,255,.48),transparent 38%),
+    radial-gradient(ellipse at 78% 76%,rgba(166,139,235,.25),transparent 34%),
+    radial-gradient(ellipse at 14% 84%,rgba(255,255,255,.78),transparent 36%),
+    linear-gradient(135deg,#f2edff 0%,#ddd4f1 48%,#eee8fb 100%);
+  background-attachment:fixed;
+}
+
+body:before{
+  content:"";
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  z-index:-1;
+  opacity:.20;
+  background-image:radial-gradient(rgba(255,255,255,.95) .65px,transparent .65px);
+  background-size:6px 6px;
+}
+
+button,input,textarea,select{font:inherit}
+button{cursor:pointer}
+
+header{
+  position:relative;
+  isolation:isolate;
+  margin:22px clamp(14px,4vw,54px) 18px;
+  padding:18px 22px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:18px;
+  flex-wrap:wrap;
+  border:1px solid rgba(255,255,255,.66);
+  border-radius:30px;
+  background:linear-gradient(135deg,
+    rgba(255,255,255,.17),
+    rgba(255,255,255,.035) 48%,
+    rgba(205,187,255,.075));
+  backdrop-filter:blur(42px) saturate(1.8);
+  -webkit-backdrop-filter:blur(42px) saturate(1.8);
+  box-shadow:var(--shadow);
+}
+
+header:after,.card:after,footer:after,dialog:after{
+  content:"";
+  position:absolute;
+  inset:1px;
+  border-radius:inherit;
+  pointer-events:none;
+  background:linear-gradient(128deg,
+    rgba(255,255,255,.30),
+    transparent 24%,
+    transparent 68%,
+    rgba(255,255,255,.12));
+  opacity:.9;
+  mix-blend-mode:screen;
+}
+
+.brand{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  min-width:0;
+}
+
+.brand img{
+  width:76px;
+  height:76px;
+  border-radius:50%;
+  object-fit:cover;
+  border:2px solid rgba(255,255,255,.92);
+  box-shadow:0 8px 24px rgba(62,46,100,.18);
+}
+
+.brand h1{
+  font:700 clamp(2rem,5vw,3.3rem)/1 var(--head);
+  margin:0;
+  letter-spacing:-.035em;
+}
+
+.brand p{margin:7px 0 0;opacity:.72}
+.actions{display:flex;gap:10px}
+
+.btn,.ghost{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  border-radius:999px;
+  padding:11px 20px;
+  font-weight:700;
+  border:1px solid rgba(255,255,255,.78);
+  box-shadow:0 10px 20px rgba(65,45,110,.18),
+             inset 0 1px 0 rgba(255,255,255,.9);
+  transition:transform .22s ease,box-shadow .22s ease;
+}
+
+.btn{
+  color:#fff;
+  background:linear-gradient(145deg,#c4a2ff 0%,#9868f5 48%,#7650d9 100%);
+  box-shadow:0 10px 22px rgba(139,92,246,.32),
+             inset 0 1px 0 rgba(255,255,255,.8);
+}
+
+.ghost{
+  color:#39334e;
+  background:linear-gradient(145deg,
+    rgba(255,255,255,.34),
+    rgba(255,255,255,.075));
+  backdrop-filter:blur(24px) saturate(1.9);
+  -webkit-backdrop-filter:blur(24px) saturate(1.9);
+}
+
+.btn:before,.ghost:before{
+  content:"";
+  position:absolute;
+  inset:2px 12% auto;
+  height:42%;
+  border-radius:inherit;
+  background:linear-gradient(180deg,rgba(255,255,255,.52),transparent);
+  z-index:-1;
+  pointer-events:none;
+}
+
+.btn:hover,.ghost:hover{
+  transform:translateY(-2px);
+  box-shadow:0 14px 28px rgba(65,45,110,.22),
+             inset 0 1px 0 white;
+}
+
+.btn:active,.ghost:active{transform:translateY(1px)}
+
+#announcement{
+  margin:0 clamp(14px,4vw,54px) 20px;
+  padding:11px 18px;
+  text-align:center;
+  font-weight:700;
+  color:white;
+  border:1px solid rgba(255,255,255,.62);
+  border-radius:18px;
+  background:linear-gradient(110deg,#b99aff,#8b5cf6 58%,#7650d9);
+  box-shadow:0 12px 28px rgba(139,92,246,.25),
+             inset 0 1px 0 rgba(255,255,255,.6);
+}
+
+#hero{
+  width:calc(100% - 2*clamp(14px,4vw,54px));
+  max-height:390px;
+  object-fit:cover;
+  display:block;
+  margin:0 auto 28px;
+  border-radius:30px;
+  border:1px solid rgba(255,255,255,.82);
+  box-shadow:var(--shadow);
+}
+
+.intro{padding:0 clamp(16px,5vw,60px) 18px}
+
+.intro h2{
+  font:600 clamp(1.7rem,3vw,2.25rem) var(--head);
+  margin:0;
+  letter-spacing:-.025em;
+}
+
+.intro p{max-width:70ch;margin:5px 0;opacity:.78}
+
+main{
+  padding:16px clamp(16px,5vw,60px) 64px;
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(230px,1fr));
+  gap:22px;
+}
+
+.card{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  border:1px solid rgba(255,255,255,.72);
+  border-radius:var(--radius);
+  background:linear-gradient(145deg,
+    rgba(255,255,255,.16),
+    rgba(255,255,255,.035) 52%,
+    rgba(210,192,255,.075));
+  backdrop-filter:blur(38px) saturate(1.9);
+  -webkit-backdrop-filter:blur(38px) saturate(1.9);
+  box-shadow:var(--shadow);
+  transition:transform .25s ease,box-shadow .25s ease;
+}
+
+.card:before{
+  content:"";
+  position:absolute;
+  inset:0 0 auto;
+  height:44%;
+  pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.34),transparent);
+}
+
+.card:hover{
+  transform:translateY(-5px);
+  box-shadow:0 27px 58px rgba(49,39,77,.20),
+             0 0 24px rgba(203,178,255,.28),
+             inset 0 1px 0 white;
+}
+
+.card img,.placeholder{
+  width:100%;
+  aspect-ratio:1;
+  object-fit:cover;
+}
+
+.card img{border-bottom:1px solid rgba(255,255,255,.62)}
+
+.placeholder{
+  background:
+    radial-gradient(circle at 30% 20%,rgba(255,255,255,.9),transparent 35%),
+    linear-gradient(135deg,#e8d9ff,rgba(255,255,255,.48),#c5d9e1);
+  display:grid;
+  place-items:center;
+  font-size:3rem;
+}
+
+.card-body{
+  position:relative;
+  padding:17px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  flex:1;
+}
+
+.card h3{font:600 1.35rem var(--head);margin:0}
+.desc{opacity:.75;min-height:2.8em}
+.price{font-weight:700;color:var(--accent);font-size:1.15rem}
+.card .btn{margin-top:auto}
+
+footer{
+  position:relative;
+  isolation:isolate;
+  margin:0 clamp(14px,4vw,54px) 22px;
+  padding:22px clamp(16px,3vw,30px);
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  border:1px solid rgba(255,255,255,.68);
+  border-radius:24px;
+  background:linear-gradient(135deg,
+    rgba(255,255,255,.15),
+    rgba(255,255,255,.035) 55%,
+    rgba(215,198,255,.075));
+  backdrop-filter:blur(38px) saturate(1.85);
+  -webkit-backdrop-filter:blur(38px) saturate(1.85);
+  box-shadow:var(--shadow);
+}
+
+footer a{color:var(--accent);font-weight:700}
+
+dialog{
+  position:relative;
+  isolation:isolate;
+  border:1px solid rgba(255,255,255,.82);
+  border-radius:28px;
+  padding:24px;
+  width:min(560px,94vw);
+  max-height:90vh;
+  overflow:auto;
+  color:var(--ink);
+  background:linear-gradient(145deg,
+    rgba(255,255,255,.36),
+    rgba(255,255,255,.105) 55%,
+    rgba(218,202,255,.16));
+  backdrop-filter:blur(46px) saturate(1.85);
+  -webkit-backdrop-filter:blur(46px) saturate(1.85);
+  box-shadow:0 30px 90px rgba(45,35,70,.28),
+             inset 0 1px 0 white;
+}
+
+dialog::backdrop{
+  background:rgba(48,42,67,.25);
+  backdrop-filter:blur(12px) saturate(1.3);
+}
+
+dialog h2{font:600 1.8rem var(--head);margin:0 0 12px}
+
+label{
+  display:block;
+  font-weight:600;
+  font-size:.9rem;
+  margin:12px 0 5px;
+}
+
+input,textarea,select{
+  width:100%;
+  padding:12px 14px;
+  border:1px solid rgba(255,255,255,.58);
+  border-radius:15px;
+  background:rgba(255,255,255,.12);
+  color:#29263a;
+  outline:none;
+  box-shadow:inset 0 2px 6px rgba(48,38,75,.045),
+             0 4px 12px rgba(255,255,255,.22);
+  backdrop-filter:blur(24px) saturate(1.7);
+  -webkit-backdrop-filter:blur(24px) saturate(1.7);
+}
+
+input:focus,textarea:focus,select:focus{
+  border-color:rgba(139,92,246,.75);
+  box-shadow:0 0 0 3px rgba(139,92,246,.15),
+             inset 0 1px 4px rgba(48,38,75,.05);
+}
+
+textarea{resize:vertical}
+input[type="color"]{height:46px;padding:5px}
+input[type="file"]{padding:9px}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+.modal-actions{
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  margin-top:18px;
+}
+
+.modal-actions>*{flex:1}
+
+.cart-line{
+  display:grid;
+  grid-template-columns:1fr auto auto;
+  gap:9px;
+  align-items:center;
+  padding:11px 0;
+  border-bottom:1px solid rgba(70,55,100,.10);
+}
+
+.small{padding:5px 11px}
+.total{text-align:right;font-size:1.2rem;font-weight:700;margin:14px 0;color:var(--accent)}
+.note{font-size:.87rem;opacity:.8}
+
+.consent{
+  display:flex;
+  align-items:flex-start;
+  gap:9px;
+  margin-top:14px;
+}
+
+.consent input{width:auto;margin-top:5px}
+.consent label{margin:0;font-weight:400}
+
+.status{
+  padding:12px;
+  border-radius:14px;
+  background:rgba(230,244,239,.72);
+  color:#14532d;
+  margin-top:12px;
+  border:1px solid rgba(255,255,255,.8);
+}
+
+#adminDialog{width:min(760px,96vw)}
+.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.admin-grid .full{grid-column:1/-1}
+
+fieldset{
+  border:1px solid rgba(255,255,255,.78);
+  border-radius:19px;
+  margin:12px 0;
+  padding:14px;
+  background:linear-gradient(135deg,
+    rgba(255,255,255,.14),
+    rgba(255,255,255,.035) 60%,
+    rgba(221,207,255,.07));
+  backdrop-filter:blur(28px) saturate(1.7);
+  -webkit-backdrop-filter:blur(28px) saturate(1.7);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.78),
+             0 10px 24px rgba(49,39,77,.08);
+}
+
+fieldset legend{font-weight:700;padding:0 7px}
 [hidden]{display:none!important}
-@media(max-width:560px){header{align-items:flex-start}.brand img{width:58px;height:58px}.actions{width:100%}.actions button{flex:1}.grid2,.admin-grid{grid-template-columns:1fr}.admin-grid .full{grid-column:auto}.modal-actions{flex-direction:column}}
+
+@media(max-width:560px){
+  header{margin:12px;padding:14px;align-items:flex-start;border-radius:23px}
+  .brand img{width:58px;height:58px}
+  .actions{width:100%}
+  .actions button{flex:1}
+  .grid2,.admin-grid{grid-template-columns:1fr}
+  .admin-grid .full{grid-column:auto}
+  .modal-actions{flex-direction:column}
+  main{
+    grid-template-columns:repeat(auto-fill,minmax(155px,1fr));
+    gap:14px;
+    padding-left:14px;
+    padding-right:14px;
+  }
+  .card-body{padding:13px}
+  .card h3{font-size:1.15rem}
+  #hero{width:calc(100% - 28px);border-radius:22px}
+  #announcement{margin-left:14px;margin-right:14px}
+  footer{margin-left:14px;margin-right:14px}
+}
+
+@media(prefers-reduced-motion:reduce){
+  *,*:before,*:after{
+    scroll-behavior:auto!important;
+    transition:none!important;
+  }
+}
+
+@supports not ((backdrop-filter:blur(2px))){
+  header,.card,footer,dialog,input,textarea,select{
+    background:rgba(255,255,255,.88);
+  }
+}
 </style>
 </head>
 <body>
 <div id="announcement" hidden></div>
+
 <header>
-  <div class="brand"><img id="shopLogo" src="logo.png" alt="MV Handmades logo" onerror="this.hidden=true"><div><h1 id="shopName">MV Handmades</h1><p id="tagline">Handcrafted with love.</p></div></div>
-  <div class="actions"><button id="adminButton" class="ghost" hidden>Customize</button><button id="cartButton" class="btn">Cart (<span id="cartCount">0</span>)</button></div>
+  <div class="brand">
+    <img id="shopLogo" src="logo.png" alt="MV Handmades logo" onerror="this.hidden=true">
+    <div>
+      <h1 id="shopName">MV Handmades</h1>
+      <p id="tagline">Handcrafted with love.</p>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="adminButton" class="ghost" hidden>Customize</button>
+    <button id="cartButton" class="btn">Cart (<span id="cartCount">0</span>)</button>
+  </div>
 </header>
+
 <img id="hero" alt="MV Handmades collection" hidden>
-<section class="intro" id="about" hidden><h2 id="aboutTitle"></h2><p id="aboutText"></p></section>
+
+<section class="intro" id="about" hidden>
+  <h2 id="aboutTitle"></h2>
+  <p id="aboutText"></p>
+</section>
+
 <main id="products"></main>
-<footer><span id="footerText">Handmade with love · MV Handmades</span><a id="whatsappLink" hidden target="_blank" rel="noopener">Chat on WhatsApp</a></footer>
+
+<footer>
+  <span id="footerText">Handmade with love · MV Handmades</span>
+  <a id="whatsappLink" hidden target="_blank" rel="noopener">Chat on WhatsApp</a>
+</footer>
 
 <dialog id="cartDialog">
-  <h2>Your cart</h2><div id="cartLines"></div><div class="total" id="cartTotal">Total ₹0</div>
+  <h2>Your cart</h2>
+  <div id="cartLines"></div>
+  <div class="total" id="cartTotal">Total ₹0</div>
+
   <form id="orderForm">
-    <label for="customerName">Full name</label><input id="customerName" name="name" required maxlength="80" autocomplete="name">
-    <label for="customerPhone">WhatsApp number</label><input id="customerPhone" name="phone" required type="tel" inputmode="tel" pattern="[+0-9 ()-]{10,18}" placeholder="10-digit mobile number" autocomplete="tel">
-    <label for="customerAddress">Delivery address</label><textarea id="customerAddress" name="address" required maxlength="350" rows="3" autocomplete="street-address"></textarea>
-    <label for="customerNote">Custom request (optional)</label><textarea id="customerNote" name="note" maxlength="350" rows="2"></textarea>
-    <p class="note"><b>Payment method: Cash on Delivery.</b> Pay in cash when your order arrives.</p>
-    <div class="consent"><input id="waConsent" type="checkbox" required><label for="waConsent">I agree to receive order confirmation and essential order updates from MV Handmades on the WhatsApp number provided.</label></div>
-    <div class="modal-actions"><button type="button" class="ghost" id="keepShopping">Keep shopping</button><button class="btn" id="placeOrderButton" type="submit">Place Order</button></div>
+    <label for="customerName">Full name</label>
+    <input id="customerName" name="name" required maxlength="80" autocomplete="name">
+
+    <label for="customerPhone">WhatsApp number</label>
+    <input id="customerPhone" name="phone" required type="tel"
+      inputmode="tel" pattern="[+0-9 ()-]{10,18}"
+      placeholder="10-digit mobile number" autocomplete="tel">
+
+    <label for="customerAddress">Delivery address</label>
+    <textarea id="customerAddress" name="address" required maxlength="350"
+      rows="3" autocomplete="street-address"></textarea>
+
+    <label for="customerNote">Custom request (optional)</label>
+    <textarea id="customerNote" name="note" maxlength="350" rows="2"></textarea>
+
+    <p class="note">
+      <b>Payment method: Cash on Delivery.</b>
+      Pay in cash when your order arrives.
+    </p>
+
+    <div class="consent">
+      <input id="waConsent" type="checkbox" required>
+      <label for="waConsent">
+        I agree to receive order confirmation and essential order updates
+        from MV Handmades on the WhatsApp number provided.
+      </label>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="ghost" id="keepShopping">Keep shopping</button>
+      <button class="btn" id="placeOrderButton" type="submit">Place Order</button>
+    </div>
   </form>
 </dialog>
 
 <dialog id="loginDialog">
-  <h2>Owner sign-in</h2><form id="loginForm">
-    <label>Email</label><input name="email" type="email" required autocomplete="username">
-    <label>Password</label><input name="password" type="password" required autocomplete="current-password">
-    <div class="modal-actions"><button type="button" class="ghost" id="cancelLogin">Cancel</button><button class="btn">Sign in</button></div>
+  <h2>Owner sign-in</h2>
+  <form id="loginForm">
+    <label>Email</label>
+    <input name="email" type="email" required autocomplete="username">
+
+    <label>Password</label>
+    <input name="password" type="password" required autocomplete="current-password">
+
+    <div class="modal-actions">
+      <button type="button" class="ghost" id="cancelLogin">Cancel</button>
+      <button class="btn">Sign in</button>
+    </div>
   </form>
 </dialog>
 
 <dialog id="adminDialog">
-  <h2>Customize your shop</h2><p class="note">Changes are previewed here. Save changes to publish them.</p>
+  <h2>Customize your shop</h2>
+  <p class="note">Changes are previewed here. Save changes to publish them.</p>
   <div id="adminFields"></div>
-  <div class="modal-actions"><button class="ghost" id="signOutButton">Sign out</button><button class="ghost" id="closeAdmin">Close</button><button class="btn" id="saveChanges">Save changes</button></div>
+
+  <div class="modal-actions">
+    <button class="ghost" id="signOutButton">Sign out</button>
+    <button class="ghost" id="closeAdmin">Close</button>
+    <button class="btn" id="saveChanges">Save changes</button>
+  </div>
 </dialog>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
-import {getFirestore,doc,getDoc,setDoc,deleteDoc,collection,getDocs,addDoc,query,orderBy,serverTimestamp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
-import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 
-// Replace these four values using Firebase Console > Project settings > Your apps > Web app > Config.
+import {
+  getFirestore,doc,getDoc,setDoc,deleteDoc,
+  collection,getDocs,addDoc,query,orderBy,serverTimestamp
+} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+
+import {
+  getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged
+} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+
+// Firebase configuration
 const firebaseConfig = {
-  apiKey: "AIzaSyBNHz1BESeHjpsg3xOy30h17-wQQ6_k4L4",
+  apiKey: "AIzaSyBNHz1BESeHjpsg3xOy30h17-wQQ6_k4",
   authDomain: "mv-handmads.firebaseapp.com",
   projectId: "mv-handmads",
   storageBucket: "mv-handmads.firebasestorage.app",
   messagingSenderId: "59841955649",
   appId: "1:59841955649:web:18284c96f2c7bfe7a8c3c0"
 };
-const app=initializeApp(firebaseConfig),db=getFirestore(app),auth=getAuth(app);
+
+const app=initializeApp(firebaseConfig);
+const db=getFirestore(app);
+const auth=getAuth(app);
+
 const $=s=>document.querySelector(s);
-const escapeHTML=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const defaults={name:'MV Handmades',tagline:'Handcrafted with love.',accent:'#8a4b1f',bg:'#fbf1df',ink:'#3b3820',announcement:'',hero:'',aboutTitle:'A little handmade happiness',aboutText:'Thoughtfully handcrafted resin art, gifts and keepsakes.',whatsapp:'',footer:'Handmade with love · MV Handmades',logo:'logo.png',cardWidth:250,products:[
-{id:'p1',name:'Ocean Wave Tray',desc:'Teal and gold serving tray',price:1200,image:''},
-{id:'p2',name:'Geode Coaster Set',desc:'Set of four handmade coasters',price:650,image:''},
-{id:'p3',name:'Name Keychain',desc:'Personalised with flowers or glitter',price:150,image:''}
-]};
-let shop={...defaults,products:defaults.products.map(p=>({...p}))},cart={},deletedIds=[],busy=false;
-const fonts={Elegant:"'Fraunces',serif",Classic:"Georgia,serif",Modern:"'DM Sans',sans-serif"};
+
+const escapeHTML=v=>String(v??'').replace(/[&<>"']/g,c=>({
+  '&':'&amp;',
+  '<':'&lt;',
+  '>':'&gt;',
+  '"':'&quot;',
+  "'":'&#39;'
+}[c]));
+
+const defaults={
+  name:'MV Handmades',
+  tagline:'Handcrafted with love.',
+  accent:'#8b5cf6',
+  bg:'#e9e5f1',
+  ink:'#29263a',
+  announcement:'',
+  hero:'',
+  aboutTitle:'A little handmade happiness',
+  aboutText:'Thoughtfully handcrafted resin art, gifts and keepsakes.',
+  whatsapp:'',
+  footer:'Handmade with love · MV Handmades',
+  logo:'logo.png',
+  cardWidth:250,
+  products:[
+    {id:'p1',name:'Ocean Wave Tray',desc:'Teal and gold serving tray',price:1200,image:''},
+    {id:'p2',name:'Geode Coaster Set',desc:'Set of four handmade coasters',price:650,image:''},
+    {id:'p3',name:'Name Keychain',desc:'Personalised with flowers or glitter',price:150,image:''}
+  ]
+};
+
+let shop={...defaults,products:defaults.products.map(p=>({...p}))};
+let cart={},deletedIds=[],busy=false;
+
+const fonts={
+  Elegant:"'Fraunces',serif",
+  Classic:"Georgia,serif",
+  Modern:"'DM Sans',sans-serif"
+};
 
 function render(){
- const root=document.documentElement.style;
- root.setProperty('--accent',shop.accent);root.setProperty('--bg',shop.bg);root.setProperty('--ink',shop.ink);
- root.setProperty('--radius',(shop.radius||18)+'px');root.setProperty('--head',fonts[shop.font]||fonts.Elegant);
- document.title=shop.name||'MV Handmades';$('#shopName').textContent=shop.name||'MV Handmades';$('#tagline').textContent=shop.tagline||'';
- $('#announcement').hidden=!shop.announcement;$('#announcement').textContent=shop.announcement||'';
- $('#shopLogo').hidden=!shop.logo;if(shop.logo)$('#shopLogo').src=shop.logo;
- $('#hero').hidden=!shop.hero;if(shop.hero)$('#hero').src=shop.hero;
- $('#about').hidden=!(shop.aboutTitle||shop.aboutText);$('#aboutTitle').textContent=shop.aboutTitle||'';$('#aboutText').textContent=shop.aboutText||'';
- $('#footerText').textContent=shop.footer||'';
- const wa=String(shop.whatsapp||'').replace(/\D/g,'');$('#whatsappLink').hidden=!wa;if(wa)$('#whatsappLink').href='https://wa.me/'+wa;
- $('#products').innerHTML=shop.products.map(p=>`<article class="card">${p.image?`<img src="${escapeHTML(p.image)}" alt="${escapeHTML(p.name)}" loading="lazy">`:'<div class="placeholder">🌷</div>'}<div class="card-body"><h3>${escapeHTML(p.name)}</h3><div class="desc">${escapeHTML(p.desc)}</div><div class="price">₹${Number(p.price)||0}</div><button class="btn" data-add="${escapeHTML(p.id)}">Add to cart</button></div></article>`).join('');
- $('#cartCount').textContent=Object.values(cart).reduce((a,b)=>a+b,0);
+  const root=document.documentElement.style;
+
+  root.setProperty('--accent',shop.accent);
+  root.setProperty('--bg',shop.bg);
+  root.setProperty('--ink',shop.ink);
+  root.setProperty('--radius',(shop.radius||18)+'px');
+  root.setProperty('--head',fonts[shop.font]||fonts.Elegant);
+
+  document.title=shop.name||'MV Handmades';
+
+  $('#shopName').textContent=shop.name||'MV Handmades';
+  $('#tagline').textContent=shop.tagline||'';
+
+  $('#announcement').hidden=!shop.announcement;
+  $('#announcement').textContent=shop.announcement||'';
+
+  $('#shopLogo').hidden=!shop.logo;
+  if(shop.logo)$('#shopLogo').src=shop.logo;
+
+  $('#hero').hidden=!shop.hero;
+  if(shop.hero)$('#hero').src=shop.hero;
+
+  $('#about').hidden=!(shop.aboutTitle||shop.aboutText);
+  $('#aboutTitle').textContent=shop.aboutTitle||'';
+  $('#aboutText').textContent=shop.aboutText||'';
+
+  $('#footerText').textContent=shop.footer||'';
+
+  const wa=String(shop.whatsapp||'').replace(/\D/g,'');
+  $('#whatsappLink').hidden=!wa;
+  if(wa)$('#whatsappLink').href='https://wa.me/'+wa;
+
+  $('#products').innerHTML=shop.products.map(p=>`
+    <article class="card">
+      ${p.image
+        ? `<img src="${escapeHTML(p.image)}" alt="${escapeHTML(p.name)}" loading="lazy">`
+        : '<div class="placeholder">🌷</div>'}
+      <div class="card-body">
+        <h3>${escapeHTML(p.name)}</h3>
+        <div class="desc">${escapeHTML(p.desc)}</div>
+        <div class="price">₹${Number(p.price)||0}</div>
+        <button class="btn" data-add="${escapeHTML(p.id)}">Add to cart</button>
+      </div>
+    </article>
+  `).join('');
+
+  $('#cartCount').textContent=Object.values(cart).reduce((a,b)=>a+b,0);
 }
+
 async function loadShop(){
- try{
-   const theme=await getDoc(doc(db,'shop','theme'));if(theme.exists())shop={...shop,...theme.data()};
-   const snap=await getDocs(query(collection(db,'products'),orderBy('sort')));
-   if(!snap.empty)shop.products=snap.docs.map(d=>({id:d.id,...d.data(),image:d.data().image||d.data().img||''}));
- }catch(err){console.error('Shop load error:',err);showError('The shop could not load from Firebase. Check the Firebase web configuration and Firestore setup.');}
- render();
+  try{
+    const theme=await getDoc(doc(db,'shop','theme'));
+    if(theme.exists())shop={...shop,...theme.data()};
+
+    const snap=await getDocs(query(collection(db,'products'),orderBy('sort')));
+
+    if(!snap.empty){
+      shop.products=snap.docs.map(d=>({
+        id:d.id,
+        ...d.data(),
+        image:d.data().image||d.data().img||''
+      }));
+    }
+  }catch(err){
+    console.error('Shop load error:',err);
+    showError('The shop could not load from Firebase. Check the Firebase web configuration and Firestore setup.');
+  }
+
+  render();
 }
-function showError(msg){const n=document.createElement('p');n.className='note';n.style.cssText='margin:12px 5vw;color:#a11';n.textContent=msg;document.body.prepend(n);}
-function cartItems(){return Object.entries(cart).map(([id,qty])=>[shop.products.find(p=>p.id===id),qty]).filter(x=>x[0]);}
+
+function showError(msg){
+  const n=document.createElement('p');
+  n.className='note';
+  n.style.cssText='margin:12px 5vw;color:#a11';
+  n.textContent=msg;
+  document.body.prepend(n);
+}
+
+function cartItems(){
+  return Object.entries(cart)
+    .map(([id,qty])=>[shop.products.find(p=>p.id===id),qty])
+    .filter(x=>x[0]);
+}
+
 function drawCart(){
- const items=cartItems();$('#cartLines').innerHTML=items.length?items.map(([p,q])=>`<div class="cart-line"><span>${escapeHTML(p.name)} × ${q}</span><span><button type="button" class="ghost small" data-qty="${p.id}|-1">−</button> <button type="button" class="ghost small" data-qty="${p.id}|1">+</button></span><b>₹${Number(p.price)*q}</b></div>`).join(''):'<p>Your cart is empty. Add a product first.</p>';
- $('#cartTotal').textContent='Total ₹'+items.reduce((s,[p,q])=>s+Number(p.price)*q,0);
+  const items=cartItems();
+
+  $('#cartLines').innerHTML=items.length
+    ? items.map(([p,q])=>`
+      <div class="cart-line">
+        <span>${escapeHTML(p.name)} × ${q}</span>
+        <span>
+          <button type="button" class="ghost small" data-qty="${p.id}|-1">−</button>
+          <button type="button" class="ghost small" data-qty="${p.id}|1">+</button>
+        </span>
+        <b>₹${Number(p.price)*q}</b>
+      </div>
+    `).join('')
+    : '<p>Your cart is empty. Add a product first.</p>';
+
+  $('#cartTotal').textContent='Total ₹'+items.reduce(
+    (s,[p,q])=>s+Number(p.price)*q,0
+  );
 }
+
 document.addEventListener('click',ev=>{
- const add=ev.target.closest('[data-add]');if(add){cart[add.dataset.add]=(cart[add.dataset.add]||0)+1;render();return;}
- const qty=ev.target.closest('[data-qty]');if(qty){const[id,delta]=qty.dataset.qty.split('|');cart[id]=(cart[id]||0)+Number(delta);if(cart[id]<=0)delete cart[id];render();drawCart();}
+  const add=ev.target.closest('[data-add]');
+
+  if(add){
+    cart[add.dataset.add]=(cart[add.dataset.add]||0)+1;
+    render();
+    return;
+  }
+
+  const qty=ev.target.closest('[data-qty]');
+
+  if(qty){
+    const[id,delta]=qty.dataset.qty.split('|');
+    cart[id]=(cart[id]||0)+Number(delta);
+
+    if(cart[id]<=0)delete cart[id];
+
+    render();
+    drawCart();
+  }
 });
-$('#cartButton').onclick=()=>{drawCart();$('#cartDialog').showModal();};
+
+$('#cartButton').onclick=()=>{
+  drawCart();
+  $('#cartDialog').showModal();
+};
+
 $('#keepShopping').onclick=()=>$('#cartDialog').close();
 
 function normalizePhone(value){
- let digits=String(value||'').replace(/\D/g,'');
- if(digits.length===10)digits='91'+digits;
- return digits;
+  let digits=String(value||'').replace(/\D/g,'');
+
+  if(digits.length===10)digits='91'+digits;
+
+  return digits;
 }
+
 $('#orderForm').addEventListener('submit',async ev=>{
- ev.preventDefault();if(busy)return;
- const items=cartItems();if(!items.length){alert('Your cart is empty.');return;}
- const form=Object.fromEntries(new FormData(ev.currentTarget));
- const phone=normalizePhone(form.phone);
- if(phone.length<11||phone.length>15){alert('Enter a valid WhatsApp number with country code, or a 10-digit Indian mobile number.');return;}
- if(!$('#waConsent').checked){alert('Please agree to receive your order confirmation on WhatsApp.');return;}
- busy=true;$('#placeOrderButton').disabled=true;$('#placeOrderButton').textContent='Placing order…';
- try{
-   const total=items.reduce((sum,[p,q])=>sum+(Number(p.price)||0)*q,0);
-   const order=await addDoc(collection(db,'orders'),{
-     name:String(form.name).trim(),phone,address:String(form.address).trim(),note:String(form.note||'').trim(),
-     items:items.map(([p,qty])=>({id:p.id,name:p.name,price:Number(p.price),qty})),
-     total,at:serverTimestamp(),status:'new',payment:'cod',whatsappConsent:true
-   });
-   cart={};ev.currentTarget.reset();$('#cartDialog').close();render();
-   alert(`Thank you, ${form.name}! 🌸 Your order ${order.id.slice(0,6).toUpperCase()} has been placed successfully. We will contact you with your order updates.`);
- }catch(err){
-   console.error('Order placement failed:',err);
-   alert('Your order could not be placed. '+(err.code||err.message||'Please check your internet connection and Firebase rules.'));
- }finally{busy=false;$('#placeOrderButton').disabled=false;$('#placeOrderButton').textContent='Place Order';}
+  ev.preventDefault();
+
+  if(busy)return;
+
+  const items=cartItems();
+
+  if(!items.length){
+    alert('Your cart is empty.');
+    return;
+  }
+
+  const form=Object.fromEntries(new FormData(ev.currentTarget));
+  const phone=normalizePhone(form.phone);
+
+  if(phone.length<11||phone.length>15){
+    alert('Enter a valid WhatsApp number with country code, or a 10-digit Indian mobile number.');
+    return;
+  }
+
+  if(!$('#waConsent').checked){
+    alert('Please agree to receive your order confirmation on WhatsApp.');
+    return;
+  }
+
+  busy=true;
+  $('#placeOrderButton').disabled=true;
+  $('#placeOrderButton').textContent='Placing order…';
+
+  try{
+    const total=items.reduce(
+      (sum,[p,q])=>sum+(Number(p.price)||0)*q,0
+    );
+
+    const order=await addDoc(collection(db,'orders'),{
+      name:String(form.name).trim(),
+      phone,
+      address:String(form.address).trim(),
+      note:String(form.note||'').trim(),
+      items:items.map(([p,qty])=>({
+        id:p.id,
+        name:p.name,
+        price:Number(p.price),
+        qty
+      })),
+      total,
+      at:serverTimestamp(),
+      status:'new',
+      payment:'cod',
+      whatsappConsent:true
+    });
+
+    cart={};
+    ev.currentTarget.reset();
+    $('#cartDialog').close();
+    render();
+
+    alert(`Thank you, ${form.name}! 🌸 Your order ${order.id.slice(0,6).toUpperCase()} has been placed successfully. We will contact you with your order updates.`);
+
+  }catch(err){
+    console.error('Order placement failed:',err);
+    alert('Your order could not be placed. '+(err.code||err.message||'Please check your internet connection and Firebase rules.'));
+
+  }finally{
+    busy=false;
+    $('#placeOrderButton').disabled=false;
+    $('#placeOrderButton').textContent='Place Order';
+  }
 });
 
-function adminButtonVisibility(){ $('#adminButton').hidden=location.hash!=='#admin'; }
-window.addEventListener('hashchange',adminButtonVisibility);adminButtonVisibility();
-$('#adminButton').onclick=()=>auth.currentUser?openAdmin():$('#loginDialog').showModal();
-$('#cancelLogin').onclick=()=>$('#loginDialog').close();
-$('#loginForm').addEventListener('submit',async ev=>{
- ev.preventDefault();const f=Object.fromEntries(new FormData(ev.currentTarget));
- try{await signInWithEmailAndPassword(auth,f.email.trim(),f.password);$('#loginDialog').close();openAdmin();}
- catch(err){console.error('Owner sign-in failed:',err);alert(`Sign-in failed: ${err.code||err.message}`);}
-});
-onAuthStateChanged(auth,user=>{if(!user)$('#adminDialog').close();});
-$('#closeAdmin').onclick=()=>$('#adminDialog').close();
-$('#signOutButton').onclick=async()=>{await signOut(auth);$('#adminDialog').close();};
-function openAdmin(){if(!auth.currentUser){$('#loginDialog').showModal();return;}buildAdmin();$('#adminDialog').showModal();}
-function buildAdmin(){
- $('#adminFields').innerHTML=`
- <div class="admin-grid">
- <div><label>Shop name</label><input data-theme="name" value="${escapeHTML(shop.name)}"></div>
- <div><label>Tagline</label><input data-theme="tagline" value="${escapeHTML(shop.tagline)}"></div>
- <div><label>Accent colour</label><input data-theme="accent" type="color" value="${shop.accent}"></div>
- <div><label>Background colour</label><input data-theme="bg" type="color" value="${shop.bg}"></div>
- <div><label>Text colour</label><input data-theme="ink" type="color" value="${shop.ink}"></div>
- <div><label>Font style</label><select data-theme="font"><option ${shop.font==='Elegant'?'selected':''}>Elegant</option><option ${shop.font==='Classic'?'selected':''}>Classic</option><option ${shop.font==='Modern'?'selected':''}>Modern</option></select></div>
- <div><label>Announcement</label><input data-theme="announcement" value="${escapeHTML(shop.announcement)}"></div>
- <div><label>WhatsApp shop number (country code + number)</label><input data-theme="whatsapp" value="${escapeHTML(shop.whatsapp)}"></div>
- <div class="full"><label>Banner image</label><input type="file" accept="image/*" id="heroUpload"></div>
- <div class="full"><label>About title</label><input data-theme="aboutTitle" value="${escapeHTML(shop.aboutTitle)}"></div>
- <div class="full"><label>About text</label><textarea data-theme="aboutText" rows="3">${escapeHTML(shop.aboutText)}</textarea></div>
- <div class="full"><label>Footer text</label><input data-theme="footer" value="${escapeHTML(shop.footer)}"></div>
- <div class="full"><label>Shop logo</label><input type="file" accept="image/*" id="logoUpload"></div>
- </div>
- <h3 style="margin-top:20px">Products</h3>
- ${shop.products.map((p,i)=>`<fieldset><legend>Product ${i+1}</legend><label>Name</label><input data-product="${i}" data-field="name" value="${escapeHTML(p.name)}"><label>Description</label><input data-product="${i}" data-field="desc" value="${escapeHTML(p.desc)}"><div class="grid2"><div><label>Price (₹)</label><input type="number" min="0" step="1" data-product="${i}" data-field="price" value="${Number(p.price)||0}"></div><div><label>Product photo</label><input type="file" accept="image/*" data-product-image="${i}"></div></div><button type="button" class="ghost" data-remove-product="${i}">Remove product</button></fieldset>`).join('')}
- <button type="button" class="ghost" id="addProduct">Add product</button>`;
- $('#adminFields').querySelectorAll('[data-theme]').forEach(el=>el.addEventListener('input',()=>{shop[el.dataset.theme]=el.value;render();}));
- $('#adminFields').querySelectorAll('[data-product]').forEach(el=>el.addEventListener('input',()=>{const p=shop.products[Number(el.dataset.product)];p[el.dataset.field]=el.dataset.field==='price'?Number(el.value):el.value;render();}));
- $('#adminFields').querySelectorAll('[data-product-image]').forEach(el=>el.addEventListener('change',async()=>{if(el.files[0])shop.products[Number(el.dataset.product)].image=await compressImage(el.files[0],650,0.62);render();}));
- $('#heroUpload').addEventListener('change',async e=>{if(e.target.files[0])shop.hero=await compressImage(e.target.files[0],1100,0.62);render();});
- $('#logoUpload').addEventListener('change',async e=>{if(e.target.files[0])shop.logo=await compressImage(e.target.files[0],360,0.62);render();});
- $('#adminFields').querySelector('#addProduct').onclick=()=>{shop.products.push({id:'p'+Date.now(),name:'New handmade piece',desc:'',price:0,image:''});buildAdmin();render();};
- $('#adminFields').querySelectorAll('[data-remove-product]').forEach(b=>b.onclick=()=>{const p=shop.products[Number(b.dataset.removeProduct)];deletedIds.push(p.id);shop.products.splice(Number(b.dataset.removeProduct),1);buildAdmin();render();});
+function adminButtonVisibility(){
+  $('#adminButton').hidden=location.hash!=='#admin';
 }
-function compressImage(file,maxSide,quality){
- return new Promise((resolve,reject)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const scale=Math.min(1,maxSide/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);const data=c.toDataURL('image/jpeg',quality);if(data.length>650000){reject(new Error('Image is too large after compression. Please choose a smaller image.'));return;}resolve(data);};img.onerror=reject;img.src=url;});
-}
-$('#saveChanges').onclick=async()=>{
- if(!auth.currentUser){alert('Please sign in as an authorized shop owner.');return;}
- const button=$('#saveChanges');button.disabled=true;button.textContent='Saving…';
- try{
-   const {products,...theme}=shop;
-   await setDoc(doc(db,'shop','theme'),theme);
-   for(let i=0;i<products.length;i++){const p=products[i];await setDoc(doc(db,'products',p.id),{name:p.name,desc:p.desc||'',price:Number(p.price)||0,image:p.image||'',sort:i});}
-   for(const id of deletedIds)await deleteDoc(doc(db,'products',id));
-   deletedIds=[];alert('Saved successfully! Your shop changes are now live.');$('#adminDialog').close();
- }catch(err){console.error('Admin save failed:',err);alert(`Could not save changes.\nError: ${err.code||'unknown'}\n${err.message||'Check owner login and Firestore rules.'}`);}
- finally{button.disabled=false;button.textContent='Save changes';}
+
+window.addEventListener('hashchange',adminButtonVisibility);
+adminButtonVisibility();
+
+$('#adminButton').onclick=()=>{
+  auth.currentUser?openAdmin():$('#loginDialog').showModal();
 };
+
+$('#cancelLogin').onclick=()=>$('#loginDialog').close();
+  
+$('#loginForm').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+
+  const f=Object.fromEntries(new FormData(ev.currentTarget));
+
+  try{
+    await signInWithEmailAndPassword(auth,f.email.trim(),f.password);
+    $('#loginDialog').close();
+    openAdmin();
+
+  }catch(err){
+    console.error('Owner sign-in failed:',err);
+    alert(`Sign-in failed: ${err.code||err.message}`);
+  }
+});
+
+onAuthStateChanged(auth,user=>{
+  if(!user)$('#adminDialog').close();
+});
+
+$('#closeAdmin').onclick=()=>$('#adminDialog').close();
+
+$('#signOutButton').onclick=async()=>{
+  await signOut(auth);
+  $('#adminDialog').close();
+};
+
+function openAdmin(){
+  if(!auth.currentUser){
+    $('#loginDialog').showModal();
+    return;
+  }
+
+  buildAdmin();
+  $('#adminDialog').showModal();
+}
+
+function buildAdmin(){
+  $('#adminFields').innerHTML=`
+    <div class="admin-grid">
+
+      <div>
+        <label>Shop name</label>
+        <input data-theme="name" value="${escapeHTML(shop.name)}">
+      </div>
+
+      <div>
+        <label>Tagline</label>
+        <input data-theme="tagline" value="${escapeHTML(shop.tagline)}">
+      </div>
+
+      <div>
+        <label>Accent colour</label>
+        <input data-theme="accent" type="color" value="${shop.accent}">
+      </div>
+
+      <div>
+        <label>Background colour</label>
+        <input data-theme="bg" type="color" value="${shop.bg}">
+      </div>
+
+      <div>
+        <label>Text colour</label>
+        <input data-theme="ink" type="color" value="${shop.ink}">
+      </div>
+
+      <div>
+        <label>Font style</label>
+        <select data-theme="font">
+          <option ${shop.font==='Elegant'?'selected':''}>Elegant</option>
+          <option ${shop.font==='Classic'?'selected':''}>Classic</option>
+          <option ${shop.font==='Modern'?'selected':''}>Modern</option>
+        </select>
+      </div>
+
+      <div>
+        <label>Announcement</label>
+        <input data-theme="announcement" value="${escapeHTML(shop.announcement)}">
+      </div>
+
+      <div>
+        <label>WhatsApp shop number (country code + number)</label>
+        <input data-theme="whatsapp" value="${escapeHTML(shop.whatsapp)}">
+      </div>
+
+      <div class="full">
+        <label>Banner image</label>
+        <input type="file" accept="image/*" id="heroUpload">
+      </div>
+
+      <div class="full">
+        <label>About title</label>
+        <input data-theme="aboutTitle" value="${escapeHTML(shop.aboutTitle)}">
+      </div>
+
+      <div class="full">
+        <label>About text</label>
+        <textarea data-theme="aboutText" rows="3">${escapeHTML(shop.aboutText)}</textarea>
+      </div>
+
+      <div class="full">
+        <label>Footer text</label>
+        <input data-theme="footer" value="${escapeHTML(shop.footer)}">
+      </div>
+
+      <div class="full">
+        <label>Shop logo</label>
+        <input type="file" accept="image/*" id="logoUpload">
+      </div>
+
+    </div>
+
+    <h3 style="margin-top:20px">Products</h3>
+
+    ${shop.products.map((p,i)=>`
+      <fieldset>
+        <legend>Product ${i+1}</legend>
+
+        <label>Name</label>
+        <input data-product="${i}" data-field="name" value="${escapeHTML(p.name)}">
+
+        <label>Description</label>
+        <input data-product="${i}" data-field="desc" value="${escapeHTML(p.desc)}">
+
+        <div class="grid2">
+          <div>
+            <label>Price (₹)</label>
+            <input type="number" min="0" step="1"
+              data-product="${i}" data-field="price"
+              value="${Number(p.price)||0}">
+          </div>
+
+          <div>
+            <label>Product photo</label>
+            <input type="file" accept="image/*" data-product-image="${i}">
+          </div>
+        </div>
+
+        <button type="button" class="ghost" data-remove-product="${i}">
+          Remove product
+        </button>
+      </fieldset>
+    `).join('')}
+
+    <button type="button" class="ghost" id="addProduct">Add product</button>
+  `;
+
+  $('#adminFields').querySelectorAll('[data-theme]').forEach(el=>{
+    el.addEventListener('input',()=>{
+      shop[el.dataset.theme]=el.value;
+      render();
+    });
+  });
+
+  $('#adminFields').querySelectorAll('[data-product]').forEach(el=>{
+    el.addEventListener('input',()=>{
+      const p=shop.products[Number(el.dataset.product)];
+
+      p[el.dataset.field]=el.dataset.field==='price'
+        ?Number(el.value)
+        :el.value;
+
+      render();
+    });
+  });
+
+  $('#adminFields').querySelectorAll('[data-product-image]').forEach(el=>{
+    el.addEventListener('change',async()=>{
+      if(el.files[0]){
+        shop.products[Number(el.dataset.product)].image=
+          await compressImage(el.files[0],650,0.62);
+        render();
+      }
+    });
+  });
+
+  $('#heroUpload').addEventListener('change',async e=>{
+    if(e.target.files[0]){
+      shop.hero=await compressImage(e.target.files[0],1100,0.62);
+      render();
+    }
+  });
+
+  $('#logoUpload').addEventListener('change',async e=>{
+    if(e.target.files[0]){
+      shop.logo=await compressImage(e.target.files[0],360,0.62);
+      render();
+    }
+  });
+
+  $('#adminFields').querySelector('#addProduct').onclick=()=>{
+    shop.products.push({
+      id:'p'+Date.now(),
+      name:'New handmade piece',
+      desc:'',
+      price:0,
+      image:''
+    });
+
+    buildAdmin();
+    render();
+  };
+
+  $('#adminFields').querySelectorAll('[data-remove-product]').forEach(b=>{
+    b.onclick=()=>{
+      const p=shop.products[Number(b.dataset.removeProduct)];
+
+      deletedIds.push(p.id);
+      shop.products.splice(Number(b.dataset.removeProduct),1);
+
+      buildAdmin();
+      render();
+    };
+  });
+}
+
+function compressImage(file,maxSide,quality){
+  return new Promise((resolve,reject)=>{
+    const img=new Image();
+    const url=URL.createObjectURL(file);
+
+    img.onload=()=>{
+      const scale=Math.min(1,maxSide/Math.max(img.width,img.height));
+
+      const c=document.createElement('canvas');
+      c.width=Math.round(img.width*scale);
+      c.height=Math.round(img.height*scale);
+
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+
+      URL.revokeObjectURL(url);
+
+      const data=c.toDataURL('image/jpeg',quality);
+
+      if(data.length>650000){
+        reject(new Error('Image is too large after compression. Please choose a smaller image.'));
+        return;
+      }
+
+      resolve(data);
+    };
+
+    img.onerror=reject;
+    img.src=url;
+  });
+}
+
+$('#saveChanges').onclick=async()=>{
+  if(!auth.currentUser){
+    alert('Please sign in as an authorized shop owner.');
+    return;
+  }
+
+  const button=$('#saveChanges');
+  button.disabled=true;
+  button.textContent='Saving…';
+
+  try{
+    const {products,...theme}=shop;
+
+    await setDoc(doc(db,'shop','theme'),theme);
+
+    for(let i=0;i<products.length;i++){
+      const p=products[i];
+
+      await setDoc(doc(db,'products',p.id),{
+        name:p.name,
+        desc:p.desc||'',
+        price:Number(p.price)||0,
+        image:p.image||'',
+        sort:i
+      });
+    }
+
+    for(const id of deletedIds){
+      await deleteDoc(doc(db,'products',id));
+    }
+
+    deletedIds=[];
+
+    alert('Saved successfully! Your shop changes are now live.');
+    $('#adminDialog').close();
+
+  }catch(err){
+    console.error('Admin save failed:',err);
+
+    alert(`Could not save changes.
+Error: ${err.code||'unknown'}
+${err.message||'Check owner login and Firestore rules.'}`);
+
+  }finally{
+    button.disabled=false;
+    button.textContent='Save changes';
+  }
+};
+
 await loadShop();
 </script>
-</body></html>
+</body>
+</html>
