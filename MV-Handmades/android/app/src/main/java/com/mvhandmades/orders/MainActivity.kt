@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.core.view.WindowCompat
 import androidx.work.*
+import androidx.work.Constraints as WorkConstraints
 import coil.compose.AsyncImage
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
@@ -828,11 +829,10 @@ fun OrdersScreen(
                     TimeUnit.MINUTES
                 )
                     .setConstraints(
-                        Constraints.Builder()
-                            .setRequiredNetworkType(
-                                NetworkType.CONNECTED
-                            )
-                            .build()
+    WorkConstraints.Builder()
+        .setRequiredNetworkType(NetworkType.CONNECTED)
+        .build()
+)
                     )
                     .build()
             )
