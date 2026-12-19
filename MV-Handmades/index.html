@@ -631,6 +631,7 @@ function normalizePhone(value){
 }
 
 $('#orderForm').addEventListener('submit',async ev=>{
+  const formElement = ev.currentTarget;
   ev.preventDefault();
   if(busy)return;
 
@@ -676,7 +677,7 @@ $('#orderForm').addEventListener('submit',async ev=>{
     });
 
     cart={};
-    ev.currentTarget.reset();
+    formElement.reset();
     $('#cartDialog').close();
     render();
 
