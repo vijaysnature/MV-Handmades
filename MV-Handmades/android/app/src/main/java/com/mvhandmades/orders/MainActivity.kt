@@ -1,4 +1,6 @@
+
 package com.mvhandmades.orders
+
 import android.Manifest
 import android.app.*
 import android.content.*
@@ -13,21 +15,23 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.core.view.WindowCompat
 import androidx.work.*
 import coil.compose.AsyncImage
 import com.google.android.gms.tasks.Tasks
@@ -39,24 +43,20 @@ import com.google.firebase.firestore.Query
 import java.util.concurrent.TimeUnit
 
 // ---------------------------------------------------------
-// MV HANDMADES BRAND
+// APP CONFIGURATION
 // ---------------------------------------------------------
 
 private const val SHOP_LOGO_URL =
     "https://ik.imagekit.io/mvhandmades/logo.png"
 
-private val Lavender = Color(0xFFB99AEF)
-private val Violet = Color(0xFF8956D6)
-private val DeepViolet = Color(0xFF603B98)
-private val Ink = Color(0xFF30263D)
-private val Muted = Color(0xFF786D85)
-private val PaleLavender = Color(0xFFEDE5F8)
+private const val NOTIFICATION_CHANNEL = "orders"
+private const val SERVICE_CHANNEL = "live"
+
+val db get() = FirebaseFirestore.getInstance()
 
 // ---------------------------------------------------------
 // FIREBASE AND ORDER HELPERS
 // ---------------------------------------------------------
-
-val db get() = FirebaseFirestore.getInstance()
 
 @Suppress("UNCHECKED_CAST")
 fun itemsOf(d: DocumentSnapshot): String {
@@ -77,7 +77,8 @@ fun waIntent(d: DocumentSnapshot): Intent {
     var num = (d.getString("phone") ?: "").filter { it.isDigit() }
     if (num.length == 10) num = "91$num"
 
-    val msg = "Hello ${d.getString("name")}! 🌸 Thank you for shopping with MV Handmades.\n" +
+    val msg =
+        "Hello ${d.getString("name")}! 🌸 Thank you for shopping with MV Handmades.\n" +
         "Your order #${d.id.take(6).uppercase()} was placed successfully.\n" +
         "${itemsOf(d)}\nTotal: ₹${d.get("total")} (Cash on Delivery). " +
         "We will confirm your delivery shortly. Have a lovely day!"
@@ -89,19 +90,36 @@ fun waIntent(d: DocumentSnapshot): Intent {
 }
 
 // ---------------------------------------------------------
+// FROSTED LAVENDER COLOUR SYSTEM
+// ---------------------------------------------------------
+
+private val Lavender = Color(0xFF9B72D0)
+private val Violet = Color(0xFF8052B8)
+private val DeepViolet = Color(0xFF58377F)
+private val Ink = Color(0xFF30263D)
+private val Muted = Color(0xFF796D86)
+
+private val FrostBackground = Color(0xFFEAE2F3)
+private val FrostWhite = Color(0xDFFFFFFF)
+private val FrostLavender = Color(0xBBDCCBF0)
+private val FrostBorder = Color(0xDFFFFFFF)
+
+// ---------------------------------------------------------
 // ORDER NOTIFICATIONS
 // ---------------------------------------------------------
 
 fun alert(c: Context, d: DocumentSnapshot) {
     val seen = c.getSharedPreferences("seen", 0)
+
     if (seen.getBoolean(d.id, false)) return
+
     seen.edit().putBoolean(d.id, true).apply()
 
     val nm = c.getSystemService(NotificationManager::class.java)
 
     nm.createNotificationChannel(
         NotificationChannel(
-            "orders",
+            NOTIFICATION_CHANNEL,
             "New orders",
             NotificationManager.IMPORTANCE_HIGH
         )
@@ -121,7 +139,7 @@ fun alert(c: Context, d: DocumentSnapshot) {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
-    val notification = Notification.Builder(c, "orders")
+    val notification = Notification.Builder(c, NOTIFICATION_CHANNEL)
         .setSmallIcon(android.R.drawable.ic_dialog_email)
         .setContentTitle("New COD order  ₹${d.get("total")}")
         .setContentText("${d.getString("name")} • ${d.getString("phone")}")
@@ -163,15 +181,16 @@ class OrderService : Service() {
 
         manager.createNotificationChannel(
             NotificationChannel(
-                "live",
+                SERVICE_CHANNEL,
                 "Order listening",
                 NotificationManager.IMPORTANCE_MIN
             )
         )
 
-        val notification = Notification.Builder(this, "live")
+        val notification = Notification.Builder(this, SERVICE_CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_sync)
             .setContentTitle("MV Store is listening for new orders")
+            .setContentText("Waiting for new shop orders")
             .build()
 
         try {
@@ -209,6 +228,7 @@ class OrderService : Service() {
 
     override fun onDestroy() {
         registration?.remove()
+        registration = null
         super.onDestroy()
     }
 }
@@ -252,15 +272,21 @@ class PollWorker(
 class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+
         if (FirebaseAuth.getInstance().currentUser != null) {
-            if (Build.VERSION.SDK_INT >= 26) {
-                context.startForegroundService(
-                    Intent(context, OrderService::class.java)
-                )
-            } else {
-                context.startService(
-                    Intent(context, OrderService::class.java)
-                )
+            try {
+                if (Build.VERSION.SDK_INT >= 26) {
+                    context.startForegroundService(
+                        Intent(context, OrderService::class.java)
+                    )
+                } else {
+                    context.startService(
+                        Intent(context, OrderService::class.java)
+                    )
+                }
+            } catch (_: Exception) {
+                // Android may restrict background service startup.
             }
         }
     }
@@ -274,6 +300,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
+
+        WindowCompat.setDecorFitsSystemWindows(window, false)
 
         if (Build.VERSION.SDK_INT >= 33) {
             requestPermissions(
@@ -299,6 +327,8 @@ fun MVStoreApp(activity: MainActivity) {
         mutableStateOf(FirebaseAuth.getInstance().currentUser)
     }
 
+    val darkSystem = isSystemInDarkTheme()
+
     DisposableEffect(Unit) {
         val listener = FirebaseAuth.AuthStateListener {
             user = it.currentUser
@@ -311,84 +341,102 @@ fun MVStoreApp(activity: MainActivity) {
         }
     }
 
+    val pageBackground =
+        if (darkSystem) Color(0xFF211B2A) else FrostBackground
+
     MaterialTheme(
         colorScheme = lightColorScheme(
             primary = Violet,
             onPrimary = Color.White,
             secondary = Lavender,
-            background = PaleLavender,
-            surface = Color(0xFFF8F4FC),
-            onSurface = Ink
+            background = pageBackground,
+            surface = if (darkSystem) Color(0xFF30273A) else Color(0xFFF7F2FC),
+            onSurface = if (darkSystem) Color(0xFFF4ECFA) else Ink
         )
     ) {
-        LiquidBackground {
+        LiquidBackground(darkSystem) {
             if (user == null) {
-                LoginScreen()
+                LoginScreen(darkSystem)
             } else {
-                OrdersScreen(activity)
+                OrdersScreen(activity, darkSystem)
             }
         }
     }
 }
 
 // ---------------------------------------------------------
-// FROSTED LAVENDER LIQUID BACKGROUND
+// LIQUID FROST BACKGROUND
 // ---------------------------------------------------------
 
 @Composable
-fun LiquidBackground(content: @Composable BoxScope.() -> Unit) {
+fun LiquidBackground(
+    dark: Boolean,
+    content: @Composable BoxScope.() -> Unit
+) {
+
+    val background = if (dark) {
+        Brush.linearGradient(
+            listOf(
+                Color(0xFF211B2C),
+                Color(0xFF33263F),
+                Color(0xFF292037),
+                Color(0xFF443052)
+            )
+        )
+    } else {
+        Brush.linearGradient(
+            listOf(
+                Color(0xFFE4D9F0),
+                Color(0xFFF2ECF8),
+                Color(0xFFE8DDF3),
+                Color(0xFFD5C2E9)
+            )
+        )
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        Color(0xFFE9E0F5),
-                        Color(0xFFF4EFF9),
-                        Color(0xFFE8DDF6),
-                        Color(0xFFD9C8F0)
-                    )
-                )
-            )
+            .background(background)
     ) {
-
-        // Soft lavender light on the upper left
 
         Box(
             modifier = Modifier
-                .offset(x = (-100).dp, y = 90.dp)
+                .offset(x = (-100).dp, y = 100.dp)
                 .size(270.dp)
                 .blur(85.dp)
                 .background(
-                    Color(0xFFB99AEF).copy(alpha = 0.42f),
+                    Color(0xFFB58AD9).copy(
+                        alpha = if (dark) 0.18f else 0.34f
+                    ),
                     CircleShape
                 )
         )
-
-        // Gentle violet glow on the lower right
 
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .offset(x = 90.dp, y = 70.dp)
+                .offset(x = 90.dp, y = 65.dp)
                 .size(300.dp)
-                .blur(90.dp)
+                .blur(95.dp)
                 .background(
-                    Color(0xFF9D7AD4).copy(alpha = 0.32f),
+                    Color(0xFF9870C9).copy(
+                        alpha = if (dark) 0.22f else 0.29f
+                    ),
                     CircleShape
                 )
         )
 
-        // Subtle central frosty glow
-
         Box(
             modifier = Modifier
-                .align(Alignment.Center)
-                .size(230.dp)
-                .blur(100.dp)
+                .align(Alignment.TopEnd)
+                .offset(x = 100.dp, y = 330.dp)
+                .size(180.dp)
+                .blur(75.dp)
                 .background(
-                    Color.White.copy(alpha = 0.24f),
+                    Color(0xFFE4BFEA).copy(
+                        alpha = if (dark) 0.10f else 0.25f
+                    ),
                     CircleShape
                 )
         )
@@ -398,42 +446,97 @@ fun LiquidBackground(content: @Composable BoxScope.() -> Unit) {
 }
 
 // ---------------------------------------------------------
-// FROSTED LIQUID GLASS PANEL
+// FROSTED GLASS PANEL
 // ---------------------------------------------------------
 
 @Composable
 fun GlassPanel(
     modifier: Modifier = Modifier,
+    dark: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
+
+    val glassBrush = if (dark) {
+        Brush.linearGradient(
+            listOf(
+                Color(0xB83F334C),
+                Color(0xA82F263A),
+                Color(0xB8493859),
+                Color(0x983A2C4A)
+            )
+        )
+    } else {
+        Brush.linearGradient(
+            listOf(
+                Color(0xDFFFFFFF),
+                Color(0xBFEDE3F7),
+                Color(0xCFFFFFFF),
+                Color(0xA8DCCBEF)
+            )
+        )
+    }
 
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(29.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        Color(0xBFEFE8F8),
-                        Color(0xA6FFFFFF),
-                        Color(0x99E6D9F5),
-                        Color(0xB8F8F4FC)
-                    )
-                )
-            )
+            .background(glassBrush)
             .border(
                 width = 1.3.dp,
                 brush = Brush.linearGradient(
-                    colors = listOf(
+                    listOf(
                         Color.White.copy(alpha = 0.95f),
-                        Color(0xBFFFFFFF),
-                        Color(0x80B99AEF),
-                        Color.White.copy(alpha = 0.75f)
+                        Color.White.copy(alpha = 0.42f),
+                        Color(0xFFBFA5DB).copy(alpha = 0.48f),
+                        Color.White.copy(alpha = 0.80f)
                     )
                 ),
                 shape = RoundedCornerShape(29.dp)
             )
             .padding(17.dp),
         content = content
+    )
+}
+
+// ---------------------------------------------------------
+// GLASS TEXT FIELD
+// ---------------------------------------------------------
+
+@Composable
+fun FrostTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    dark: Boolean,
+    modifier: Modifier = Modifier,
+    password: Boolean = false
+) {
+
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth(),
+        singleLine = true,
+        label = { Text(label) },
+        visualTransformation = if (password) {
+            PasswordVisualTransformation()
+        } else {
+            androidx.compose.ui.text.input.VisualTransformation.None
+        },
+        shape = RoundedCornerShape(19.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = Violet,
+            unfocusedBorderColor = if (dark) {
+                Color.White.copy(alpha = 0.42f)
+            } else {
+                Color(0xFF8D7C9B).copy(alpha = 0.65f)
+            },
+            focusedLabelColor = DeepViolet,
+            cursorColor = Violet,
+            focusedTextColor = if (dark) Color.White else Ink,
+            unfocusedTextColor = if (dark) Color.White else Ink,
+            focusedContainerColor = Color.White.copy(alpha = 0.09f),
+            unfocusedContainerColor = Color.White.copy(alpha = 0.12f)
+        )
     )
 }
 
@@ -447,63 +550,82 @@ fun LiquidButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(19.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color(0xFFC9A9F2),
-                        Color(0xFF9B70DE),
-                        Color(0xFF7950C1)
+                        Color(0xFFB99BE0),
+                        Color(0xFF956FCB),
+                        Color(0xFF7650B1)
                     )
                 )
             )
             .border(
                 1.dp,
-                Color.White.copy(alpha = 0.9f),
-                RoundedCornerShape(19.dp)
+                Color.White.copy(alpha = 0.88f),
+                RoundedCornerShape(20.dp)
             )
             .clickable(onClick = onClick)
             .padding(vertical = 14.dp, horizontal = 18.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text,
+            text = text,
             color = Color.White,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Bold
         )
     }
 }
 
 // ---------------------------------------------------------
-// MV HANDMADES LOGO
+// SHOP LOGO
 // ---------------------------------------------------------
 
 @Composable
 fun ShopLogo(
-    modifier: Modifier = Modifier,
-    size: Dp = 100.dp
+    size: Dp,
+    modifier: Modifier = Modifier
 ) {
+
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.35f))
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        Color.White,
+                        Color(0xFFEADCF8),
+                        Color(0xFFC5A8E8)
+                    )
+                )
+            )
             .border(
-                1.5.dp,
+                1.8.dp,
                 Color.White.copy(alpha = 0.95f),
                 CircleShape
             ),
         contentAlignment = Alignment.Center
     ) {
+
+        Text(
+            "MV",
+            fontSize = (size.value * 0.30f).sp,
+            color = DeepViolet,
+            fontWeight = FontWeight.ExtraBold
+        )
+
         AsyncImage(
             model = SHOP_LOGO_URL,
             contentDescription = "MV Handmades logo",
-            contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .clip(CircleShape)
+                .clip(CircleShape),
+            contentScale = ContentScale.Crop
         )
     }
 }
@@ -513,7 +635,7 @@ fun ShopLogo(
 // ---------------------------------------------------------
 
 @Composable
-fun LoginScreen() {
+fun LoginScreen(dark: Boolean) {
 
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -523,13 +645,15 @@ fun LoginScreen() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp, vertical = 28.dp),
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 22.dp),
         contentAlignment = Alignment.Center
     ) {
 
         GlassPanel(
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            dark = dark
         ) {
 
             Column(
@@ -537,20 +661,20 @@ fun LoginScreen() {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
 
-                ShopLogo(size = 126.dp)
+                ShopLogo(size = 124.dp)
 
-                Spacer(Modifier.height(17.dp))
+                Spacer(Modifier.height(18.dp))
 
                 Text(
                     "MV Handmades",
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Ink
+                    color = if (dark) Color.White else Ink
                 )
 
                 Text(
                     "Handcrafted with love.",
-                    color = Muted,
+                    color = if (dark) Color(0xFFC6B6D4) else Muted,
                     fontSize = 14.sp
                 )
             }
@@ -561,52 +685,38 @@ fun LoginScreen() {
                 "Welcome back",
                 fontSize = 23.sp,
                 fontWeight = FontWeight.Bold,
-                color = Ink
+                color = if (dark) Color.White else Ink
             )
+
+            Spacer(Modifier.height(5.dp))
 
             Text(
                 "Sign in to manage your shop orders.",
-                color = Muted,
+                color = if (dark) Color(0xFFC6B6D4) else Muted,
                 fontSize = 14.sp
             )
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(22.dp))
 
-            OutlinedTextField(
+            FrostTextField(
                 value = email,
                 onValueChange = { email = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text("Owner email") },
-                shape = RoundedCornerShape(19.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Violet,
-                    unfocusedBorderColor = Color(0xFFB9A9C9),
-                    focusedLabelColor = DeepViolet,
-                    cursorColor = Violet
-                )
+                label = "Owner email",
+                dark = dark
             )
 
             Spacer(Modifier.height(13.dp))
 
-            OutlinedTextField(
+            FrostTextField(
                 value = password,
                 onValueChange = { password = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text("Password") },
-                visualTransformation = PasswordVisualTransformation(),
-                shape = RoundedCornerShape(19.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Violet,
-                    unfocusedBorderColor = Color(0xFFB9A9C9),
-                    focusedLabelColor = DeepViolet,
-                    cursorColor = Violet
-                )
+                label = "Password",
+                dark = dark,
+                password = true
             )
 
             if (error.isNotBlank()) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     error,
                     color = Color(0xFFB3261E),
@@ -614,12 +724,13 @@ fun LoginScreen() {
                 )
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(21.dp))
 
             LiquidButton(
                 text = if (loading) "Signing in..." else "Sign in",
                 modifier = Modifier.fillMaxWidth()
             ) {
+
                 if (loading) return@LiquidButton
 
                 if (email.isBlank() || password.isBlank()) {
@@ -629,13 +740,17 @@ fun LoginScreen() {
                     error = ""
 
                     FirebaseAuth.getInstance()
-                        .signInWithEmailAndPassword(email.trim(), password)
+                        .signInWithEmailAndPassword(
+                            email.trim(),
+                            password
+                        )
                         .addOnSuccessListener {
                             loading = false
                         }
                         .addOnFailureListener {
                             loading = false
-                            error = "Sign-in failed. Check your email and password."
+                            error =
+                                "Sign-in failed. Check your email and password."
                         }
                 }
             }
@@ -648,7 +763,10 @@ fun LoginScreen() {
 // ---------------------------------------------------------
 
 @Composable
-fun OrdersScreen(activity: MainActivity) {
+fun OrdersScreen(
+    activity: MainActivity,
+    dark: Boolean
+) {
 
     val context = activity
 
@@ -658,8 +776,12 @@ fun OrdersScreen(activity: MainActivity) {
 
     var selectedTab by remember { mutableStateOf("Active") }
     var search by remember { mutableStateOf("") }
-    var selectedOrder by remember { mutableStateOf<DocumentSnapshot?>(null) }
-    var deleteOrder by remember { mutableStateOf<DocumentSnapshot?>(null) }
+    var selectedOrder by remember {
+        mutableStateOf<DocumentSnapshot?>(null)
+    }
+    var deleteOrder by remember {
+        mutableStateOf<DocumentSnapshot?>(null)
+    }
     var showTips by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
@@ -671,7 +793,8 @@ fun OrdersScreen(activity: MainActivity) {
             .addSnapshotListener { snapshot, exception ->
 
                 if (exception != null) {
-                    error = exception.localizedMessage ?: "Unable to load orders."
+                    error = exception.localizedMessage
+                        ?: "Unable to load orders."
                     loading = false
                 } else {
                     orders = snapshot?.documents ?: emptyList()
@@ -706,13 +829,15 @@ fun OrdersScreen(activity: MainActivity) {
                 )
                     .setConstraints(
                         Constraints.Builder()
-                            .setRequiredNetworkType(NetworkType.CONNECTED)
+                            .setRequiredNetworkType(
+                                NetworkType.CONNECTED
+                            )
                             .build()
                     )
                     .build()
             )
         } catch (_: Exception) {
-            // Live order screen can still work if background startup is restricted.
+            // The live order screen can still work if service startup is restricted.
         }
     }
 
@@ -748,7 +873,7 @@ fun OrdersScreen(activity: MainActivity) {
             .statusBarsPadding()
     ) {
 
-        // DASHBOARD HEADER WITH REAL LOGO
+        // HEADER
 
         Row(
             modifier = Modifier
@@ -757,33 +882,39 @@ fun OrdersScreen(activity: MainActivity) {
             verticalAlignment = Alignment.CenterVertically
         ) {
 
-            ShopLogo(size = 52.dp)
+            ShopLogo(size = 49.dp)
 
             Spacer(Modifier.width(12.dp))
 
             Column(Modifier.weight(1f)) {
+
                 Text(
                     "MV Handmades",
                     fontSize = 21.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Ink
+                    color = if (dark) Color.White else Ink
                 )
+
                 Text(
                     "Owner dashboard",
                     fontSize = 12.sp,
-                    color = Muted
+                    color = if (dark) Color(0xFFC6B6D4) else Muted
                 )
             }
 
             TextButton(
                 onClick = {
                     FirebaseAuth.getInstance().signOut()
+
                     context.stopService(
                         Intent(context, OrderService::class.java)
                     )
                 }
             ) {
-                Text("Sign out", color = DeepViolet)
+                Text(
+                    "Sign out",
+                    color = if (dark) Color(0xFFD3B6F2) else DeepViolet
+                )
             }
         }
 
@@ -792,25 +923,44 @@ fun OrdersScreen(activity: MainActivity) {
         GlassPanel(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 16.dp),
+            dark = dark
         ) {
 
             Text(
                 "Your shop overview",
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
-                color = Ink
+                color = if (dark) Color.White else Ink
             )
 
-            Spacer(Modifier.height(13.dp))
+            Spacer(Modifier.height(14.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                StatTile("Active", activeCount.toString(), Modifier.weight(1f))
-                StatTile("Archived", archivedCount.toString(), Modifier.weight(1f))
-                StatTile("Total", orders.size.toString(), Modifier.weight(1f))
+
+                StatTile(
+                    "Active",
+                    activeCount.toString(),
+                    Modifier.weight(1f),
+                    dark
+                )
+
+                StatTile(
+                    "Archived",
+                    archivedCount.toString(),
+                    Modifier.weight(1f),
+                    dark
+                )
+
+                StatTile(
+                    "Total",
+                    orders.size.toString(),
+                    Modifier.weight(1f),
+                    dark
+                )
             }
         }
 
@@ -828,12 +978,14 @@ fun OrdersScreen(activity: MainActivity) {
             placeholder = {
                 Text("Search customer, phone or order ID")
             },
-            shape = RoundedCornerShape(21.dp),
+            shape = RoundedCornerShape(20.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Violet,
-                unfocusedBorderColor = Color(0xFFB9A9C9),
-                focusedLabelColor = DeepViolet,
-                cursorColor = Violet
+                unfocusedBorderColor = Color.White.copy(alpha = 0.85f),
+                focusedContainerColor = Color.White.copy(alpha = 0.25f),
+                unfocusedContainerColor = Color.White.copy(alpha = 0.18f),
+                focusedTextColor = if (dark) Color.White else Ink,
+                unfocusedTextColor = if (dark) Color.White else Ink
             )
         )
 
@@ -846,26 +998,20 @@ fun OrdersScreen(activity: MainActivity) {
             verticalAlignment = Alignment.CenterVertically
         ) {
 
-            FilterChip(
+            DashboardTab(
+                text = "Active ($activeCount)",
                 selected = selectedTab == "Active",
-                onClick = { selectedTab = "Active" },
-                label = { Text("Active ($activeCount)") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = Color(0xFFDCCCF2),
-                    selectedLabelColor = DeepViolet
-                )
+                dark = dark,
+                onClick = { selectedTab = "Active" }
             )
 
             Spacer(Modifier.width(8.dp))
 
-            FilterChip(
+            DashboardTab(
+                text = "Archived ($archivedCount)",
                 selected = selectedTab == "Archived",
-                onClick = { selectedTab = "Archived" },
-                label = { Text("Archived ($archivedCount)") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = Color(0xFFDCCCF2),
-                    selectedLabelColor = DeepViolet
-                )
+                dark = dark,
+                onClick = { selectedTab = "Archived" }
             )
 
             Spacer(Modifier.weight(1f))
@@ -873,7 +1019,7 @@ fun OrdersScreen(activity: MainActivity) {
             TextButton(onClick = { showTips = true }) {
                 Text(
                     "Alerts help",
-                    color = DeepViolet,
+                    color = if (dark) Color(0xFFD3B6F2) else DeepViolet,
                     fontSize = 12.sp
                 )
             }
@@ -907,22 +1053,27 @@ fun OrdersScreen(activity: MainActivity) {
                         .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    GlassPanel(Modifier.fillMaxWidth()) {
+                    GlassPanel(
+                        modifier = Modifier.fillMaxWidth(),
+                        dark = dark
+                    ) {
+
                         Text(
-                            if (selectedTab == "Active")
+                            if (selectedTab == "Active") {
                                 "No active orders yet 🌸"
-                            else
-                                "No archived orders.",
+                            } else {
+                                "No archived orders."
+                            },
                             fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Ink
+                            color = if (dark) Color.White else Ink
                         )
 
                         Spacer(Modifier.height(5.dp))
 
                         Text(
                             "Your orders will appear here.",
-                            color = Muted
+                            color = if (dark) Color(0xFFC6B6D4) else Muted
                         )
                     }
                 }
@@ -947,6 +1098,7 @@ fun OrdersScreen(activity: MainActivity) {
                         OrderCard(
                             order = order,
                             archived = selectedTab == "Archived",
+                            dark = dark,
                             onClick = { selectedOrder = order },
                             onArchive = {
                                 order.reference.update("archived", true)
@@ -971,6 +1123,7 @@ fun OrdersScreen(activity: MainActivity) {
         OrderActionsDialog(
             order = order,
             archived = order.getBoolean("archived") == true,
+            dark = dark,
             onDismiss = { selectedOrder = null },
 
             onStatus = { status ->
@@ -997,7 +1150,9 @@ fun OrdersScreen(activity: MainActivity) {
                 val intent = Intent(
                     Intent.ACTION_DIAL,
                     Uri.parse(
-                        "tel:" + Uri.encode(order.getString("phone") ?: "")
+                        "tel:" + Uri.encode(
+                            order.getString("phone") ?: ""
+                        )
                     )
                 )
                 context.startActivity(intent)
@@ -1032,7 +1187,8 @@ fun OrdersScreen(activity: MainActivity) {
                     onClick = {
                         order.reference.delete()
                             .addOnFailureListener {
-                                error = "Could not delete this order. Please try again."
+                                error =
+                                    "Could not delete this order. Please try again."
                             }
 
                         deleteOrder = null
@@ -1111,6 +1267,52 @@ fun OrdersScreen(activity: MainActivity) {
 }
 
 // ---------------------------------------------------------
+// DASHBOARD TAB
+// ---------------------------------------------------------
+
+@Composable
+fun DashboardTab(
+    text: String,
+    selected: Boolean,
+    dark: Boolean,
+    onClick: () -> Unit
+) {
+
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(15.dp))
+            .background(
+                if (selected) {
+                    Color(0xFFBCA0DE).copy(
+                        alpha = if (dark) 0.28f else 0.42f
+                    )
+                } else {
+                    Color.White.copy(alpha = 0.12f)
+                }
+            )
+            .border(
+                1.dp,
+                if (selected) {
+                    Color.White.copy(alpha = 0.8f)
+                } else {
+                    Color.White.copy(alpha = 0.55f)
+                },
+                RoundedCornerShape(15.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+
+        Text(
+            text,
+            color = if (dark) Color.White else Ink,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            fontSize = 13.sp
+        )
+    }
+}
+
+// ---------------------------------------------------------
 // DASHBOARD STATISTIC TILE
 // ---------------------------------------------------------
 
@@ -1118,27 +1320,34 @@ fun OrdersScreen(activity: MainActivity) {
 fun StatTile(
     title: String,
     value: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    dark: Boolean = false
 ) {
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(21.dp))
             .background(
                 Brush.linearGradient(
                     listOf(
-                        Color(0xBFFFFFFF),
-                        Color(0xA8E8DDF6),
-                        Color(0xB8F7F2FC)
+                        Color.White.copy(
+                            alpha = if (dark) 0.13f else 0.69f
+                        ),
+                        Color(0xFFDCC9EF).copy(
+                            alpha = if (dark) 0.18f else 0.50f
+                        ),
+                        Color.White.copy(
+                            alpha = if (dark) 0.10f else 0.65f
+                        )
                     )
                 )
             )
             .border(
                 1.dp,
-                Color.White.copy(alpha = 0.9f),
-                RoundedCornerShape(20.dp)
+                Color.White.copy(alpha = 0.85f),
+                RoundedCornerShape(21.dp)
             )
-            .padding(vertical = 13.dp, horizontal = 5.dp),
+            .padding(vertical = 15.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
@@ -1146,13 +1355,15 @@ fun StatTile(
             value,
             fontSize = 25.sp,
             fontWeight = FontWeight.Bold,
-            color = DeepViolet
+            color = if (dark) Color(0xFFD8B9F5) else DeepViolet
         )
+
+        Spacer(Modifier.height(3.dp))
 
         Text(
             title,
             fontSize = 11.sp,
-            color = Muted
+            color = if (dark) Color(0xFFD0C0DC) else Muted
         )
     }
 }
@@ -1165,6 +1376,7 @@ fun StatTile(
 fun OrderCard(
     order: DocumentSnapshot,
     archived: Boolean,
+    dark: Boolean,
     onClick: () -> Unit,
     onArchive: () -> Unit,
     onRestore: () -> Unit,
@@ -1178,7 +1390,8 @@ fun OrderCard(
     val total = order.get("total")?.toString() ?: "0"
 
     GlassPanel(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
+        dark = dark
     ) {
 
         Row(
@@ -1192,14 +1405,16 @@ fun OrderCard(
                     "ORDER #${order.id.take(6).uppercase()}",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Muted
+                    color = if (dark) Color(0xFFC9B8D8) else Muted
                 )
+
+                Spacer(Modifier.height(3.dp))
 
                 Text(
                     name,
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Ink
+                    color = if (dark) Color.White else Ink
                 )
             }
 
@@ -1207,11 +1422,11 @@ fun OrderCard(
                 "₹$total",
                 fontSize = 21.sp,
                 fontWeight = FontWeight.Bold,
-                color = DeepViolet
+                color = if (dark) Color(0xFFD8B9F5) else DeepViolet
             )
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1220,70 +1435,75 @@ fun OrderCard(
 
             StatusPill(status)
 
-            Text("COD", fontSize = 11.sp, color = Muted)
+            Text(
+                "COD",
+                fontSize = 11.sp,
+                color = if (dark) Color(0xFFC9B8D8) else Muted
+            )
 
             if (archived) {
                 Text(
                     "ARCHIVED",
                     fontSize = 11.sp,
-                    color = DeepViolet,
+                    color = if (dark) Color(0xFFD8B9F5) else DeepViolet,
                     fontWeight = FontWeight.Bold
                 )
             }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(13.dp))
 
         Text(
             "☎  $phone",
-            color = Ink,
+            color = if (dark) Color.White else Ink,
             fontSize = 14.sp
         )
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(5.dp))
 
         Text(
             "⌖  $address",
-            color = Muted,
+            color = if (dark) Color(0xFFC9B8D8) else Muted,
             fontSize = 13.sp
         )
 
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(7.dp))
 
         Text(
             "✦  ${itemsOf(order)}",
-            color = Ink,
+            color = if (dark) Color.White else Ink,
             fontSize = 13.sp
         )
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
 
             OutlinedButton(
                 onClick = onClick,
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = DeepViolet
+                shape = RoundedCornerShape(15.dp),
+                border = BorderStroke(
+                    1.dp,
+                    Color(0xFF9D82BC).copy(alpha = 0.7f)
                 )
             ) {
-                Text("Manage")
+                Text(
+                    "Manage",
+                    color = if (dark) Color.White else DeepViolet
+                )
             }
 
             if (archived) {
-
                 LiquidButton(
                     text = "Restore",
                     modifier = Modifier.weight(1f),
                     onClick = onRestore
                 )
-
             } else {
-
                 LiquidButton(
                     text = "Archive",
                     modifier = Modifier.weight(1f),
@@ -1298,7 +1518,7 @@ fun OrderCard(
         ) {
             Text(
                 "Delete permanently",
-                color = Color(0xFFB3261E),
+                color = Color(0xFFB34E61),
                 fontSize = 12.sp
             )
         }
@@ -1313,24 +1533,24 @@ fun OrderCard(
 fun StatusPill(status: String) {
 
     val color = when (status.lowercase()) {
-        "new" -> Color(0xFF477EAD)
-        "confirmed" -> Color(0xFF7951B5)
-        "shipped" -> Color(0xFFAD7A35)
-        "delivered" -> Color(0xFF39836A)
-        "cancelled" -> Color(0xFFB34B59)
+        "new" -> Color(0xFF477EAA)
+        "confirmed" -> Color(0xFF8056B5)
+        "shipped" -> Color(0xFFAA7A38)
+        "delivered" -> Color(0xFF368568)
+        "cancelled" -> Color(0xFFB34E61)
         else -> Muted
     }
 
     Box(
         modifier = Modifier
             .clip(CircleShape)
-            .background(color.copy(alpha = 0.12f))
+            .background(color.copy(alpha = 0.13f))
             .border(
                 1.dp,
-                color.copy(alpha = 0.35f),
+                color.copy(alpha = 0.40f),
                 CircleShape
             )
-            .padding(horizontal = 12.dp, vertical = 5.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
 
         Text(
@@ -1350,6 +1570,7 @@ fun StatusPill(status: String) {
 fun OrderActionsDialog(
     order: DocumentSnapshot,
     archived: Boolean,
+    dark: Boolean,
     onDismiss: () -> Unit,
     onStatus: (String) -> Unit,
     onArchive: () -> Unit,
@@ -1369,8 +1590,17 @@ fun OrderActionsDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
 
+        containerColor = if (dark) {
+            Color(0xFF392D45)
+        } else {
+            Color(0xFFF0E7F8)
+        },
+
         title = {
-            Text("Order #${order.id.take(6).uppercase()}")
+            Text(
+                "Order #${order.id.take(6).uppercase()}",
+                color = if (dark) Color.White else Ink
+            )
         },
 
         text = {
@@ -1378,14 +1608,19 @@ fun OrderActionsDialog(
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
 
-                Text(describe(order), color = Ink)
+                Text(
+                    describe(order),
+                    color = if (dark) Color.White else Ink
+                )
 
-                HorizontalDivider()
+                HorizontalDivider(
+                    color = Color(0xFFBCA6D1).copy(alpha = 0.55f)
+                )
 
                 Text(
                     "Update order status",
                     fontWeight = FontWeight.Bold,
-                    color = Ink
+                    color = if (dark) Color.White else Ink
                 )
 
                 statuses.forEach { status ->
@@ -1396,43 +1631,46 @@ fun OrderActionsDialog(
                     ) {
                         Text(
                             "Mark $status",
-                            color = DeepViolet
+                            color = if (dark) {
+                                Color(0xFFD8B9F5)
+                            } else {
+                                DeepViolet
+                            }
                         )
                     }
                 }
 
-                HorizontalDivider()
+                HorizontalDivider(
+                    color = Color(0xFFBCA6D1).copy(alpha = 0.55f)
+                )
 
                 TextButton(
                     onClick = onCall,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Call customer", color = DeepViolet)
+                    Text("Call customer")
                 }
 
                 TextButton(
                     onClick = onWhatsApp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("WhatsApp confirmation", color = DeepViolet)
+                    Text("WhatsApp confirmation")
                 }
 
                 if (archived) {
-
                     TextButton(
                         onClick = onRestore,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Restore order", color = DeepViolet)
+                        Text("Restore order")
                     }
-
                 } else {
-
                     TextButton(
                         onClick = onArchive,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Archive order", color = DeepViolet)
+                        Text("Archive order")
                     }
                 }
 
@@ -1442,7 +1680,7 @@ fun OrderActionsDialog(
                 ) {
                     Text(
                         "Delete permanently",
-                        color = Color(0xFFB3261E)
+                        color = Color(0xFFB34E61)
                     )
                 }
             }
@@ -1450,7 +1688,10 @@ fun OrderActionsDialog(
 
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = DeepViolet)
+                Text(
+                    "Close",
+                    color = if (dark) Color(0xFFD8B9F5) else DeepViolet
+                )
             }
         }
     )
