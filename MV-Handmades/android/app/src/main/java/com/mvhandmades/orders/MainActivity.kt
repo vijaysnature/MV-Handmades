@@ -809,37 +809,41 @@ fun OrdersScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        try {
-            if (Build.VERSION.SDK_INT >= 26) {
-                context.startForegroundService(
-                    Intent(context, OrderService::class.java)
-                )
-            } else {
-                context.startService(
-                    Intent(context, OrderService::class.java)
-                )
-            }
-
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                "poll",
-                ExistingPeriodicWorkPolicy.KEEP,
-                PeriodicWorkRequestBuilder<PollWorker>(
-                    15,
-                    TimeUnit.MINUTES
-                )
-                    .setConstraints(
-    WorkConstraints.Builder()
-        .setRequiredNetworkType(NetworkType.CONNECTED)
-        .build()
-)
-                    )
-                    .build()
+    
+LaunchedEffect(Unit) {
+    try {
+        if (Build.VERSION.SDK_INT >= 26) {
+            context.startForegroundService(
+                Intent(context, OrderService::class.java)
             )
-        } catch (_: Exception) {
-            // The live order screen can still work if service startup is restricted.
+        } else {
+            context.startService(
+                Intent(context, OrderService::class.java)
+            )
         }
+
+        val constraints = WorkConstraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
+        val workRequest =
+            PeriodicWorkRequestBuilder<PollWorker>(
+                15,
+                TimeUnit.MINUTES
+            )
+                .setConstraints(constraints)
+                .build()
+
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            "poll",
+            ExistingPeriodicWorkPolicy.KEEP,
+            workRequest
+        )
+
+    } catch (_: Exception) {
+        // The live order screen can still work if service startup is restricted.
     }
+}
 
     val archivedCount = orders.count {
         it.getBoolean("archived") == true
