@@ -48,7 +48,7 @@ import java.util.concurrent.TimeUnit
 // ---------------------------------------------------------
 
 private const val SHOP_LOGO_URL =
-    "https://ik.imagekit.io/mvhandmades/logo.png"
+    "https://github.com/vijaysnature/MV-Handmades/logo.png"
 
 private const val NOTIFICATION_CHANNEL = "orders"
 private const val SERVICE_CHANNEL = "live"
