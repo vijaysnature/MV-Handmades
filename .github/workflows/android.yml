@@ -4,9 +4,14 @@ name: Build MV Handmades Android APK
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
     paths:
-      - "MV-Handmades/android/**"
-      - ".github/workflows/android.yml"
+      - 'MV-Handmades/android/**'
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -21,20 +26,20 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Make Gradle executable
+        working-directory: MV-Handmades/android
+        run: chmod +x gradlew
 
       - name: Build Android APK
         working-directory: MV-Handmades/android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug
+        run: ./gradlew assembleDebug --no-configuration-cache --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: MV-Handmades-Android-APK
+          name: MV-Handmades-Debug-APK
           path: MV-Handmades/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 14
