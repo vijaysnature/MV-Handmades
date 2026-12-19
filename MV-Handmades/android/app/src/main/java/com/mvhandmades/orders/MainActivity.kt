@@ -1,4 +1,3 @@
-
 package com.mvhandmades.orders
 
 import android.Manifest
@@ -48,7 +47,7 @@ import java.util.concurrent.TimeUnit
 // ---------------------------------------------------------
 
 private const val SHOP_LOGO_URL =
-    "https://github.com/vijaysnature/MV-Handmades/logo.png"
+    "https://raw.githubusercontent.com/vijaysnature/MV-Handmades/main/public/logo.png"
 
 private const val NOTIFICATION_CHANNEL = "orders"
 private const val SERVICE_CHANNEL = "live"
@@ -91,16 +90,16 @@ fun waIntent(d: DocumentSnapshot): Intent {
 }
 
 // ---------------------------------------------------------
-// FROSTED LAVENDER COLOUR SYSTEM
+// LAVENDER COLOUR SYSTEM
 // ---------------------------------------------------------
 
-private val Lavender = Color(0xFF9B72D0)
-private val Violet = Color(0xFF8052B8)
-private val DeepViolet = Color(0xFF58377F)
-private val Ink = Color(0xFF30263D)
-private val Muted = Color(0xFF796D86)
+private val Lavender = Color(0xFFB99AE5)
+private val Violet = Color(0xFF9368CC)
+private val DeepViolet = Color(0xFF65439A)
+private val Ink = Color(0xFF30243F)
+private val Muted = Color(0xFF786B87)
 
-private val FrostBackground = Color(0xFFEAE2F3)
+private val FrostBackground = Color(0xFFECE4F6)
 private val FrostWhite = Color(0xDFFFFFFF)
 private val FrostLavender = Color(0xBBDCCBF0)
 private val FrostBorder = Color(0xDFFFFFFF)
@@ -302,6 +301,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Hide the default app bar so the Compose screen fills the display.
+        actionBar?.hide()
+
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         if (Build.VERSION.SDK_INT >= 33) {
@@ -343,18 +345,29 @@ fun MVStoreApp(activity: MainActivity) {
     }
 
     val pageBackground =
-        if (darkSystem) Color(0xFF211B2A) else FrostBackground
+        if (darkSystem) Color(0xFF21182C) else FrostBackground
 
-    MaterialTheme(
-        colorScheme = lightColorScheme(
+    val colors = if (darkSystem) {
+        darkColorScheme(
+            primary = Lavender,
+            onPrimary = Ink,
+            secondary = Violet,
+            background = pageBackground,
+            surface = Color(0xFF30243B),
+            onSurface = Color(0xFFF8F1FF)
+        )
+    } else {
+        lightColorScheme(
             primary = Violet,
             onPrimary = Color.White,
             secondary = Lavender,
             background = pageBackground,
-            surface = if (darkSystem) Color(0xFF30273A) else Color(0xFFF7F2FC),
-            onSurface = if (darkSystem) Color(0xFFF4ECFA) else Ink
+            surface = Color(0xFFF7F1FC),
+            onSurface = Ink
         )
-    ) {
+    }
+
+    MaterialTheme(colorScheme = colors) {
         LiquidBackground(darkSystem) {
             if (user == null) {
                 LoginScreen(darkSystem)
@@ -378,19 +391,19 @@ fun LiquidBackground(
     val background = if (dark) {
         Brush.linearGradient(
             listOf(
-                Color(0xFF211B2C),
-                Color(0xFF33263F),
-                Color(0xFF292037),
-                Color(0xFF443052)
+                Color(0xFF21182C),
+                Color(0xFF332441),
+                Color(0xFF292039),
+                Color(0xFF49315D)
             )
         )
     } else {
         Brush.linearGradient(
             listOf(
-                Color(0xFFE4D9F0),
-                Color(0xFFF2ECF8),
-                Color(0xFFE8DDF3),
-                Color(0xFFD5C2E9)
+                Color(0xFFE9DFF4),
+                Color(0xFFF4EFFA),
+                Color(0xFFE9DDF5),
+                Color(0xFFD8C5ED)
             )
         )
     }
@@ -408,7 +421,7 @@ fun LiquidBackground(
                 .blur(85.dp)
                 .background(
                     Color(0xFFB58AD9).copy(
-                        alpha = if (dark) 0.18f else 0.34f
+                        alpha = if (dark) 0.18f else 0.28f
                     ),
                     CircleShape
                 )
@@ -422,7 +435,7 @@ fun LiquidBackground(
                 .blur(95.dp)
                 .background(
                     Color(0xFF9870C9).copy(
-                        alpha = if (dark) 0.22f else 0.29f
+                        alpha = if (dark) 0.22f else 0.25f
                     ),
                     CircleShape
                 )
@@ -436,7 +449,7 @@ fun LiquidBackground(
                 .blur(75.dp)
                 .background(
                     Color(0xFFE4BFEA).copy(
-                        alpha = if (dark) 0.10f else 0.25f
+                        alpha = if (dark) 0.10f else 0.22f
                     ),
                     CircleShape
                 )
@@ -470,9 +483,9 @@ fun GlassPanel(
         Brush.linearGradient(
             listOf(
                 Color(0xDFFFFFFF),
-                Color(0xBFEDE3F7),
-                Color(0xCFFFFFFF),
-                Color(0xA8DCCBEF)
+                Color(0xC9EDE3F7),
+                Color(0xDFFFFFFF),
+                Color(0xB8DCCBEF)
             )
         )
     }
@@ -529,9 +542,9 @@ fun FrostTextField(
             unfocusedBorderColor = if (dark) {
                 Color.White.copy(alpha = 0.42f)
             } else {
-                Color(0xFF8D7C9B).copy(alpha = 0.65f)
+                DeepViolet.copy(alpha = 0.42f)
             },
-            focusedLabelColor = DeepViolet,
+            focusedLabelColor = Lavender,
             cursorColor = Violet,
             focusedTextColor = if (dark) Color.White else Ink,
             unfocusedTextColor = if (dark) Color.White else Ink,
@@ -558,8 +571,8 @@ fun LiquidButton(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color(0xFFB99BE0),
-                        Color(0xFF956FCB),
+                        Color(0xFFC6A8EA),
+                        Color(0xFF9D78D1),
                         Color(0xFF7650B1)
                     )
                 )
@@ -613,6 +626,7 @@ fun ShopLogo(
         contentAlignment = Alignment.Center
     ) {
 
+        // Fallback initials remain visible if the image cannot load.
         Text(
             "MV",
             fontSize = (size.value * 0.30f).sp,
@@ -809,41 +823,40 @@ fun OrdersScreen(
         }
     }
 
-    
-LaunchedEffect(Unit) {
-    try {
-        if (Build.VERSION.SDK_INT >= 26) {
-            context.startForegroundService(
-                Intent(context, OrderService::class.java)
-            )
-        } else {
-            context.startService(
-                Intent(context, OrderService::class.java)
-            )
-        }
+    LaunchedEffect(Unit) {
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                context.startForegroundService(
+                    Intent(context, OrderService::class.java)
+                )
+            } else {
+                context.startService(
+                    Intent(context, OrderService::class.java)
+                )
+            }
 
-        val constraints = WorkConstraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .build()
-
-        val workRequest =
-            PeriodicWorkRequestBuilder<PollWorker>(
-                15,
-                TimeUnit.MINUTES
-            )
-                .setConstraints(constraints)
+            val constraints = WorkConstraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
 
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            "poll",
-            ExistingPeriodicWorkPolicy.KEEP,
-            workRequest
-        )
+            val workRequest =
+                PeriodicWorkRequestBuilder<PollWorker>(
+                    15,
+                    TimeUnit.MINUTES
+                )
+                    .setConstraints(constraints)
+                    .build()
 
-    } catch (_: Exception) {
-        // The live order screen can still work if service startup is restricted.
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                "poll",
+                ExistingPeriodicWorkPolicy.KEEP,
+                workRequest
+            )
+
+        } catch (_: Exception) {
+            // The live order screen can still work if service startup is restricted.
+        }
     }
-}
 
     val archivedCount = orders.count {
         it.getBoolean("archived") == true
@@ -917,7 +930,7 @@ LaunchedEffect(Unit) {
             ) {
                 Text(
                     "Sign out",
-                    color = if (dark) Color(0xFFD3B6F2) else DeepViolet
+                    color = if (dark) Color(0xFFDCC5F5) else DeepViolet
                 )
             }
         }
@@ -980,13 +993,20 @@ LaunchedEffect(Unit) {
                 .padding(horizontal = 16.dp),
             singleLine = true,
             placeholder = {
-                Text("Search customer, phone or order ID")
+                Text(
+                    "Search customer, phone or order ID",
+                    color = if (dark) Color(0xFFD1C2DE) else Muted
+                )
             },
             shape = RoundedCornerShape(20.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Violet,
-                unfocusedBorderColor = Color.White.copy(alpha = 0.85f),
-                focusedContainerColor = Color.White.copy(alpha = 0.25f),
+                focusedBorderColor = Lavender,
+                unfocusedBorderColor = if (dark) {
+                    Color.White.copy(alpha = 0.75f)
+                } else {
+                    DeepViolet.copy(alpha = 0.55f)
+                },
+                focusedContainerColor = Color.White.copy(alpha = 0.20f),
                 unfocusedContainerColor = Color.White.copy(alpha = 0.18f),
                 focusedTextColor = if (dark) Color.White else Ink,
                 unfocusedTextColor = if (dark) Color.White else Ink
@@ -1023,7 +1043,7 @@ LaunchedEffect(Unit) {
             TextButton(onClick = { showTips = true }) {
                 Text(
                     "Alerts help",
-                    color = if (dark) Color(0xFFD3B6F2) else DeepViolet,
+                    color = if (dark) Color(0xFFDCC5F5) else DeepViolet,
                     fontSize = 12.sp
                 )
             }
@@ -1359,7 +1379,7 @@ fun StatTile(
             value,
             fontSize = 25.sp,
             fontWeight = FontWeight.Bold,
-            color = if (dark) Color(0xFFD8B9F5) else DeepViolet
+            color = if (dark) Color(0xFFDCC5F5) else DeepViolet
         )
 
         Spacer(Modifier.height(3.dp))
@@ -1426,7 +1446,7 @@ fun OrderCard(
                 "₹$total",
                 fontSize = 21.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (dark) Color(0xFFD8B9F5) else DeepViolet
+                color = if (dark) Color(0xFFDCC5F5) else DeepViolet
             )
         }
 
@@ -1449,7 +1469,7 @@ fun OrderCard(
                 Text(
                     "ARCHIVED",
                     fontSize = 11.sp,
-                    color = if (dark) Color(0xFFD8B9F5) else DeepViolet,
+                    color = if (dark) Color(0xFFDCC5F5) else DeepViolet,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -1636,7 +1656,7 @@ fun OrderActionsDialog(
                         Text(
                             "Mark $status",
                             color = if (dark) {
-                                Color(0xFFD8B9F5)
+                                Color(0xFFDCC5F5)
                             } else {
                                 DeepViolet
                             }
@@ -1694,7 +1714,7 @@ fun OrderActionsDialog(
             TextButton(onClick = onDismiss) {
                 Text(
                     "Close",
-                    color = if (dark) Color(0xFFD8B9F5) else DeepViolet
+                    color = if (dark) Color(0xFFDCC5F5) else DeepViolet
                 )
             }
         }
