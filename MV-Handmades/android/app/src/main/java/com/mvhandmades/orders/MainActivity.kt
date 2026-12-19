@@ -655,10 +655,10 @@ fun OrdersScreen(activity: MainActivity) {
                     TimeUnit.MINUTES
                 )
                     .setConstraints(
-                        Constraints.Builder()
-                            .setRequiredNetworkType(NetworkType.CONNECTED)
-                            .build()
-                    )
+    androidx.work.Constraints.Builder()
+        .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED)
+        .build()
+)
                     .build()
             )
         } catch (_: Exception) {
