@@ -1,6 +1,4 @@
-
 package com.mvhandmades.orders
-
 import android.Manifest
 import android.app.*
 import android.content.*
@@ -15,8 +13,10 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,10 +24,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.*
 import androidx.work.*
+import coil.compose.AsyncImage
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
@@ -35,6 +37,20 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import java.util.concurrent.TimeUnit
+
+// ---------------------------------------------------------
+// MV HANDMADES BRAND
+// ---------------------------------------------------------
+
+private const val SHOP_LOGO_URL =
+    "https://ik.imagekit.io/mvhandmades/logo.png"
+
+private val Lavender = Color(0xFFB99AEF)
+private val Violet = Color(0xFF8956D6)
+private val DeepViolet = Color(0xFF603B98)
+private val Ink = Color(0xFF30263D)
+private val Muted = Color(0xFF786D85)
+private val PaleLavender = Color(0xFFEDE5F8)
 
 // ---------------------------------------------------------
 // FIREBASE AND ORDER HELPERS
@@ -251,18 +267,6 @@ class BootReceiver : BroadcastReceiver() {
 }
 
 // ---------------------------------------------------------
-// LAVENDER LIQUID ACRYLIC COLOUR PALETTE
-// ---------------------------------------------------------
-
-private val Lavender = Color(0xFFB88AFF)
-private val Violet = Color(0xFF8050D6)
-private val DeepViolet = Color(0xFF57318E)
-private val Ink = Color(0xFF302442)
-private val Muted = Color(0xFF81738F)
-private val PaleLavender = Color(0xFFF1E8FF)
-private val GlassWhite = Color(0xBFFFFFFF)
-
-// ---------------------------------------------------------
 // MAIN ACTIVITY
 // ---------------------------------------------------------
 
@@ -310,9 +314,11 @@ fun MVStoreApp(activity: MainActivity) {
     MaterialTheme(
         colorScheme = lightColorScheme(
             primary = Violet,
+            onPrimary = Color.White,
             secondary = Lavender,
             background = PaleLavender,
-            surface = Color.White
+            surface = Color(0xFFF8F4FC),
+            onSurface = Ink
         )
     ) {
         LiquidBackground {
@@ -326,7 +332,7 @@ fun MVStoreApp(activity: MainActivity) {
 }
 
 // ---------------------------------------------------------
-// LIQUID BACKGROUND
+// FROSTED LAVENDER LIQUID BACKGROUND
 // ---------------------------------------------------------
 
 @Composable
@@ -338,34 +344,51 @@ fun LiquidBackground(content: @Composable BoxScope.() -> Unit) {
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        Color(0xFFD8C2FF),
-                        Color(0xFFF6F0FF),
-                        Color(0xFFE7D8FF),
-                        Color(0xFFCBB0F5)
+                        Color(0xFFE9E0F5),
+                        Color(0xFFF4EFF9),
+                        Color(0xFFE8DDF6),
+                        Color(0xFFD9C8F0)
                     )
                 )
             )
     ) {
 
+        // Soft lavender light on the upper left
+
         Box(
             modifier = Modifier
-                .offset(x = (-70).dp, y = 80.dp)
-                .size(220.dp)
-                .blur(65.dp)
+                .offset(x = (-100).dp, y = 90.dp)
+                .size(270.dp)
+                .blur(85.dp)
                 .background(
-                    Color(0xFFB38AFF).copy(alpha = 0.55f),
+                    Color(0xFFB99AEF).copy(alpha = 0.42f),
                     CircleShape
                 )
         )
 
+        // Gentle violet glow on the lower right
+
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .offset(x = 70.dp, y = 50.dp)
-                .size(260.dp)
-                .blur(75.dp)
+                .offset(x = 90.dp, y = 70.dp)
+                .size(300.dp)
+                .blur(90.dp)
                 .background(
-                    Color(0xFF9B72E8).copy(alpha = 0.35f),
+                    Color(0xFF9D7AD4).copy(alpha = 0.32f),
+                    CircleShape
+                )
+        )
+
+        // Subtle central frosty glow
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(230.dp)
+                .blur(100.dp)
+                .background(
+                    Color.White.copy(alpha = 0.24f),
                     CircleShape
                 )
         )
@@ -375,7 +398,7 @@ fun LiquidBackground(content: @Composable BoxScope.() -> Unit) {
 }
 
 // ---------------------------------------------------------
-// GLASS PANEL
+// FROSTED LIQUID GLASS PANEL
 // ---------------------------------------------------------
 
 @Composable
@@ -386,14 +409,14 @@ fun GlassPanel(
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(27.dp))
+            .clip(RoundedCornerShape(29.dp))
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        Color(0xDFFFFFFF),
-                        Color(0xA8F3E9FF),
-                        Color(0xBFFFFFFF),
-                        Color(0x80DCCAFF)
+                        Color(0xBFEFE8F8),
+                        Color(0xA6FFFFFF),
+                        Color(0x99E6D9F5),
+                        Color(0xB8F8F4FC)
                     )
                 )
             )
@@ -401,21 +424,21 @@ fun GlassPanel(
                 width = 1.3.dp,
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        Color.White,
+                        Color.White.copy(alpha = 0.95f),
                         Color(0xBFFFFFFF),
-                        Color(0x80A77BE8),
-                        Color.White
+                        Color(0x80B99AEF),
+                        Color.White.copy(alpha = 0.75f)
                     )
                 ),
-                shape = RoundedCornerShape(27.dp)
+                shape = RoundedCornerShape(29.dp)
             )
-            .padding(16.dp),
+            .padding(17.dp),
         content = content
     )
 }
 
 // ---------------------------------------------------------
-// GLASS BUTTON
+// LIQUID GLASS BUTTON
 // ---------------------------------------------------------
 
 @Composable
@@ -426,29 +449,61 @@ fun LiquidButton(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(19.dp))
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color(0xFFD7B8FF),
-                        Color(0xFF9B6AE5),
-                        Color(0xFF7040BC)
+                        Color(0xFFC9A9F2),
+                        Color(0xFF9B70DE),
+                        Color(0xFF7950C1)
                     )
                 )
             )
             .border(
                 1.dp,
-                Color.White.copy(alpha = 0.85f),
-                RoundedCornerShape(20.dp)
+                Color.White.copy(alpha = 0.9f),
+                RoundedCornerShape(19.dp)
             )
             .clickable(onClick = onClick)
-            .padding(vertical = 13.dp, horizontal = 18.dp),
+            .padding(vertical = 14.dp, horizontal = 18.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text,
             color = Color.White,
             fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+// ---------------------------------------------------------
+// MV HANDMADES LOGO
+// ---------------------------------------------------------
+
+@Composable
+fun ShopLogo(
+    modifier: Modifier = Modifier,
+    size: Dp = 100.dp
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.35f))
+            .border(
+                1.5.dp,
+                Color.White.copy(alpha = 0.95f),
+                CircleShape
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        AsyncImage(
+            model = SHOP_LOGO_URL,
+            contentDescription = "MV Handmades logo",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
         )
     }
 }
@@ -468,7 +523,8 @@ fun LoginScreen() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(22.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 22.dp, vertical = 28.dp),
         contentAlignment = Alignment.Center
     ) {
 
@@ -481,35 +537,13 @@ fun LoginScreen() {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
 
-                Box(
-                    modifier = Modifier
-                        .size(116.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    Color.White,
-                                    Color(0xFFE6D5FF),
-                                    Color(0xFFB88AFF)
-                                )
-                            )
-                        )
-                        .border(2.dp, Color.White, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "MV",
-                        fontSize = 39.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DeepViolet
-                    )
-                }
+                ShopLogo(size = 126.dp)
 
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(17.dp))
 
                 Text(
                     "MV Handmades",
-                    fontSize = 27.sp,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                     color = Ink
                 )
@@ -517,15 +551,15 @@ fun LoginScreen() {
                 Text(
                     "Handcrafted with love.",
                     color = Muted,
-                    fontSize = 13.sp
+                    fontSize = 14.sp
                 )
             }
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(30.dp))
 
             Text(
                 "Welcome back",
-                fontSize = 22.sp,
+                fontSize = 23.sp,
                 fontWeight = FontWeight.Bold,
                 color = Ink
             )
@@ -533,10 +567,10 @@ fun LoginScreen() {
             Text(
                 "Sign in to manage your shop orders.",
                 color = Muted,
-                fontSize = 13.sp
+                fontSize = 14.sp
             )
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
 
             OutlinedTextField(
                 value = email,
@@ -544,10 +578,16 @@ fun LoginScreen() {
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 label = { Text("Owner email") },
-                shape = RoundedCornerShape(18.dp)
+                shape = RoundedCornerShape(19.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Violet,
+                    unfocusedBorderColor = Color(0xFFB9A9C9),
+                    focusedLabelColor = DeepViolet,
+                    cursorColor = Violet
+                )
             )
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(13.dp))
 
             OutlinedTextField(
                 value = password,
@@ -556,15 +596,25 @@ fun LoginScreen() {
                 singleLine = true,
                 label = { Text("Password") },
                 visualTransformation = PasswordVisualTransformation(),
-                shape = RoundedCornerShape(18.dp)
+                shape = RoundedCornerShape(19.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Violet,
+                    unfocusedBorderColor = Color(0xFFB9A9C9),
+                    focusedLabelColor = DeepViolet,
+                    cursorColor = Violet
+                )
             )
 
             if (error.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
-                Text(error, color = Color(0xFFB3261E))
+                Text(
+                    error,
+                    color = Color(0xFFB3261E),
+                    fontSize = 13.sp
+                )
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
 
             LiquidButton(
                 text = if (loading) "Signing in..." else "Sign in",
@@ -655,14 +705,14 @@ fun OrdersScreen(activity: MainActivity) {
                     TimeUnit.MINUTES
                 )
                     .setConstraints(
-    androidx.work.Constraints.Builder()
-        .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED)
-        .build()
-)
+                        Constraints.Builder()
+                            .setRequiredNetworkType(NetworkType.CONNECTED)
+                            .build()
+                    )
                     .build()
             )
         } catch (_: Exception) {
-            // The live order screen can still work if background service startup is restricted.
+            // Live order screen can still work if background startup is restricted.
         }
     }
 
@@ -698,7 +748,7 @@ fun OrdersScreen(activity: MainActivity) {
             .statusBarsPadding()
     ) {
 
-        // HEADER
+        // DASHBOARD HEADER WITH REAL LOGO
 
         Row(
             modifier = Modifier
@@ -707,32 +757,14 @@ fun OrdersScreen(activity: MainActivity) {
             verticalAlignment = Alignment.CenterVertically
         ) {
 
-            Box(
-                modifier = Modifier
-                    .size(49.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color.White, Color(0xFFD5B8FF), Lavender)
-                        )
-                    )
-                    .border(1.dp, Color.White, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    "MV",
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = DeepViolet
-                )
-            }
+            ShopLogo(size = 52.dp)
 
             Spacer(Modifier.width(12.dp))
 
             Column(Modifier.weight(1f)) {
                 Text(
                     "MV Handmades",
-                    fontSize = 22.sp,
+                    fontSize = 21.sp,
                     fontWeight = FontWeight.Bold,
                     color = Ink
                 )
@@ -765,12 +797,12 @@ fun OrdersScreen(activity: MainActivity) {
 
             Text(
                 "Your shop overview",
-                fontSize = 16.sp,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
                 color = Ink
             )
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(13.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -796,7 +828,13 @@ fun OrdersScreen(activity: MainActivity) {
             placeholder = {
                 Text("Search customer, phone or order ID")
             },
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(21.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Violet,
+                unfocusedBorderColor = Color(0xFFB9A9C9),
+                focusedLabelColor = DeepViolet,
+                cursorColor = Violet
+            )
         )
 
         // ACTIVE AND ARCHIVED TABS
@@ -811,7 +849,11 @@ fun OrdersScreen(activity: MainActivity) {
             FilterChip(
                 selected = selectedTab == "Active",
                 onClick = { selectedTab = "Active" },
-                label = { Text("Active ($activeCount)") }
+                label = { Text("Active ($activeCount)") },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = Color(0xFFDCCCF2),
+                    selectedLabelColor = DeepViolet
+                )
             )
 
             Spacer(Modifier.width(8.dp))
@@ -819,13 +861,21 @@ fun OrdersScreen(activity: MainActivity) {
             FilterChip(
                 selected = selectedTab == "Archived",
                 onClick = { selectedTab = "Archived" },
-                label = { Text("Archived ($archivedCount)") }
+                label = { Text("Archived ($archivedCount)") },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = Color(0xFFDCCCF2),
+                    selectedLabelColor = DeepViolet
+                )
             )
 
             Spacer(Modifier.weight(1f))
 
             TextButton(onClick = { showTips = true }) {
-                Text("Alerts help", color = DeepViolet, fontSize = 12.sp)
+                Text(
+                    "Alerts help",
+                    color = DeepViolet,
+                    fontSize = 12.sp
+                )
             }
         }
 
@@ -863,10 +913,12 @@ fun OrdersScreen(activity: MainActivity) {
                                 "No active orders yet 🌸"
                             else
                                 "No archived orders.",
-                            fontSize = 18.sp,
+                            fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
                             color = Ink
                         )
+
+                        Spacer(Modifier.height(5.dp))
 
                         Text(
                             "Your orders will appear here.",
@@ -1071,28 +1123,28 @@ fun StatTile(
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(19.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(
                 Brush.linearGradient(
                     listOf(
-                        Color(0xCFFFFFFF),
-                        Color(0x80DCCAFF),
-                        Color(0xBFFFFFFF)
+                        Color(0xBFFFFFFF),
+                        Color(0xA8E8DDF6),
+                        Color(0xB8F7F2FC)
                     )
                 )
             )
             .border(
                 1.dp,
                 Color.White.copy(alpha = 0.9f),
-                RoundedCornerShape(19.dp)
+                RoundedCornerShape(20.dp)
             )
-            .padding(vertical = 12.dp, horizontal = 5.dp),
+            .padding(vertical = 13.dp, horizontal = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
         Text(
             value,
-            fontSize = 24.sp,
+            fontSize = 25.sp,
             fontWeight = FontWeight.Bold,
             color = DeepViolet
         )
@@ -1214,7 +1266,10 @@ fun OrderCard(
             OutlinedButton(
                 onClick = onClick,
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(15.dp)
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = DeepViolet
+                )
             ) {
                 Text("Manage")
             }
@@ -1258,10 +1313,10 @@ fun OrderCard(
 fun StatusPill(status: String) {
 
     val color = when (status.lowercase()) {
-        "new" -> Color(0xFF2879B9)
+        "new" -> Color(0xFF477EAD)
         "confirmed" -> Color(0xFF7951B5)
-        "shipped" -> Color(0xFFB27A24)
-        "delivered" -> Color(0xFF23865B)
+        "shipped" -> Color(0xFFAD7A35)
+        "delivered" -> Color(0xFF39836A)
         "cancelled" -> Color(0xFFB34B59)
         else -> Muted
     }
@@ -1339,7 +1394,10 @@ fun OrderActionsDialog(
                         onClick = { onStatus(status) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Mark $status")
+                        Text(
+                            "Mark $status",
+                            color = DeepViolet
+                        )
                     }
                 }
 
@@ -1349,14 +1407,14 @@ fun OrderActionsDialog(
                     onClick = onCall,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Call customer")
+                    Text("Call customer", color = DeepViolet)
                 }
 
                 TextButton(
                     onClick = onWhatsApp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("WhatsApp confirmation")
+                    Text("WhatsApp confirmation", color = DeepViolet)
                 }
 
                 if (archived) {
@@ -1365,7 +1423,7 @@ fun OrderActionsDialog(
                         onClick = onRestore,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Restore order")
+                        Text("Restore order", color = DeepViolet)
                     }
 
                 } else {
@@ -1374,7 +1432,7 @@ fun OrderActionsDialog(
                         onClick = onArchive,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Archive order")
+                        Text("Archive order", color = DeepViolet)
                     }
                 }
 
@@ -1392,7 +1450,7 @@ fun OrderActionsDialog(
 
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text("Close", color = DeepViolet)
             }
         }
     )
