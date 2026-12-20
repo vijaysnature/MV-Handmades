@@ -41,6 +41,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.Timestamp
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -59,6 +60,10 @@ private const val SERVICE_CHANNEL = "live"
 private const val SETTINGS_PREFS = "app_settings"
 private const val KEY_DARK_MODE = "dark_mode"
 private const val KEY_MONITORING = "monitor_orders"
+
+private const val INCOME_LEDGER = "income_ledger"
+private const val INCOME_SETTINGS = "income_settings"
+private const val INCOME_SETTINGS_DOCUMENT = "main"
 
 val db get() = FirebaseFirestore.getInstance()
 
@@ -87,9 +92,9 @@ fun waIntent(d: DocumentSnapshot): Intent {
 
     val msg =
         "Hello ${d.getString("name")}! 🌸 Thank you for shopping with MV Handmades.\n" +
-        "Your order #${d.id.take(6).uppercase()} was placed successfully.\n" +
-        "${itemsOf(d)}\nTotal: ₹${d.get("total")} (Cash on Delivery). " +
-        "We will confirm your delivery shortly. Have a lovely day!"
+            "Your order #${d.id.take(6).uppercase()} was placed successfully.\n" +
+            "${itemsOf(d)}\nTotal: ₹${d.get("total")} (Cash on Delivery). " +
+            "We will confirm your delivery shortly. Have a lovely day!"
 
     return Intent(
         Intent.ACTION_VIEW,
@@ -102,7 +107,9 @@ fun waIntent(d: DocumentSnapshot): Intent {
 // ---------------------------------------------------------
 
 fun orderAmount(order: DocumentSnapshot): Double {
-    return (order.get("total") as? Number)?.toDouble() ?: 0.0
+    return (order.get("total") as? Number)?.toDouble()
+        ?: order.getString("total")?.toDoubleOrNull()
+        ?: 0.0
 }
 
 fun formatMoney(amount: Double): String {
@@ -126,7 +133,6 @@ fun isInCurrentMonth(timestamp: Timestamp?): Boolean {
     val delivered = Calendar.getInstance().apply {
         time = timestamp.toDate()
     }
-
     val now = Calendar.getInstance()
 
     return delivered.get(Calendar.YEAR) == now.get(Calendar.YEAR) &&
@@ -139,10 +145,81 @@ fun isInCurrentYear(timestamp: Timestamp?): Boolean {
     val delivered = Calendar.getInstance().apply {
         time = timestamp.toDate()
     }
-
     val now = Calendar.getInstance()
 
     return delivered.get(Calendar.YEAR) == now.get(Calendar.YEAR)
+}
+
+private fun isAfterCutoff(
+    timestamp: Timestamp?,
+    cutoff: Timestamp?
+): Boolean {
+    if (cutoff == null) return true
+    if (timestamp == null) return false
+    return timestamp.toDate().time >= cutoff.toDate().time
+}
+
+// Save income independently from the order document.
+// The ledger document ID is the order ID, preventing duplicates.
+private fun recordDeliveredIncome(
+    order: DocumentSnapshot,
+    onFailure: (Exception) -> Unit = {}
+) {
+    val orderRef = order.reference
+    val ledgerRef = db.collection(INCOME_LEDGER).document(order.id)
+
+    db.runTransaction { transaction ->
+        val latestOrder = transaction.get(orderRef)
+        val existingLedger = transaction.get(ledgerRef)
+
+        if (!existingLedger.exists()) {
+            val amount = orderAmount(latestOrder)
+            val data = hashMapOf<String, Any>(
+                "orderId" to order.id,
+                "amount" to amount,
+                "deliveredAt" to (
+                    latestOrder.getTimestamp("deliveredAt")
+                        ?: FieldValue.serverTimestamp()
+                    )
+            )
+            transaction.set(ledgerRef, data)
+        }
+
+        transaction.update(
+            orderRef,
+            mapOf(
+                "status" to "delivered",
+                "deliveredAt" to FieldValue.serverTimestamp()
+            )
+        )
+    }.addOnFailureListener(onFailure)
+}
+
+// Backfill old delivered orders without overwriting ledger records.
+// For older orders without deliveredAt, the order date is used.
+private fun backfillDeliveredIncome(order: DocumentSnapshot) {
+    val ledgerRef = db.collection(INCOME_LEDGER).document(order.id)
+
+    db.runTransaction { transaction ->
+        val existing = transaction.get(ledgerRef)
+
+        if (!existing.exists()) {
+            val data = hashMapOf<String, Any>(
+                "orderId" to order.id,
+                "amount" to orderAmount(order)
+            )
+
+            val date = order.getTimestamp("deliveredAt")
+                ?: order.getTimestamp("at")
+
+            if (date != null) {
+                data["deliveredAt"] = date
+            }
+
+            data["legacy"] = true
+            transaction.set(ledgerRef, data)
+        }
+    }
 }
 
 // Delete Firestore documents safely in batches.
@@ -170,16 +247,10 @@ fun deleteOrdersInBatches(
             .addOnSuccessListener {
                 commitChunk(index + 1)
             }
-            .addOnFailureListener { exception ->
-                onFailure(exception)
-            }
+            .addOnFailureListener(onFailure)
     }
 
-    if (documents.isEmpty()) {
-        onSuccess()
-    } else {
-        commitChunk(0)
-    }
+    if (documents.isEmpty()) onSuccess() else commitChunk(0)
 }
 
 // ---------------------------------------------------------
@@ -202,7 +273,6 @@ private val FrostBorder = Color(0xDFFFFFFF)
 // ---------------------------------------------------------
 
 fun alert(c: Context, d: DocumentSnapshot) {
-
     val monitoringEnabled = c.getSharedPreferences(
         SETTINGS_PREFS,
         Context.MODE_PRIVATE
@@ -211,9 +281,7 @@ fun alert(c: Context, d: DocumentSnapshot) {
     if (!monitoringEnabled) return
 
     val seen = c.getSharedPreferences("seen", 0)
-
     if (seen.getBoolean(d.id, false)) return
-
     seen.edit().putBoolean(d.id, true).apply()
 
     val nm = c.getSystemService(NotificationManager::class.java)
@@ -267,7 +335,6 @@ fun alert(c: Context, d: DocumentSnapshot) {
 // ---------------------------------------------------------
 
 class OrderService : Service() {
-
     private var registration: ListenerRegistration? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -277,7 +344,6 @@ class OrderService : Service() {
         flags: Int,
         startId: Int
     ): Int {
-
         val monitoringEnabled = getSharedPreferences(
             SETTINGS_PREFS,
             MODE_PRIVATE
@@ -354,9 +420,7 @@ class PollWorker(
     context: Context,
     parameters: WorkerParameters
 ) : Worker(context, parameters) {
-
     override fun doWork(): Result {
-
         val monitoringEnabled = applicationContext
             .getSharedPreferences(
                 SETTINGS_PREFS,
@@ -393,7 +457,6 @@ class PollWorker(
 // ---------------------------------------------------------
 
 class BootReceiver : BroadcastReceiver() {
-
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
 
@@ -427,12 +490,9 @@ class BootReceiver : BroadcastReceiver() {
 // ---------------------------------------------------------
 
 class MainActivity : ComponentActivity() {
-
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
-
         actionBar?.hide()
-
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         if (Build.VERSION.SDK_INT >= 33) {
@@ -454,7 +514,6 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun MVStoreApp(activity: MainActivity) {
-
     var user by remember {
         mutableStateOf(FirebaseAuth.getInstance().currentUser)
     }
@@ -470,10 +529,7 @@ fun MVStoreApp(activity: MainActivity) {
 
     var darkMode by remember {
         mutableStateOf(
-            preferences.getBoolean(
-                KEY_DARK_MODE,
-                systemDarkMode
-            )
+            preferences.getBoolean(KEY_DARK_MODE, systemDarkMode)
         )
     }
 
@@ -485,16 +541,12 @@ fun MVStoreApp(activity: MainActivity) {
 
     val onDarkModeChange: (Boolean) -> Unit = { enabled ->
         darkMode = enabled
-        preferences.edit()
-            .putBoolean(KEY_DARK_MODE, enabled)
-            .apply()
+        preferences.edit().putBoolean(KEY_DARK_MODE, enabled).apply()
     }
 
     val onMonitoringChange: (Boolean) -> Unit = { enabled ->
         monitoringEnabled = enabled
-        preferences.edit()
-            .putBoolean(KEY_MONITORING, enabled)
-            .apply()
+        preferences.edit().putBoolean(KEY_MONITORING, enabled).apply()
     }
 
     DisposableEffect(Unit) {
@@ -558,7 +610,6 @@ fun LiquidBackground(
     dark: Boolean,
     content: @Composable BoxScope.() -> Unit
 ) {
-
     val background = if (dark) {
         Brush.linearGradient(
             listOf(
@@ -584,7 +635,6 @@ fun LiquidBackground(
             .fillMaxSize()
             .background(background)
     ) {
-
         Box(
             modifier = Modifier
                 .offset(x = (-100).dp, y = 100.dp)
@@ -640,7 +690,6 @@ fun GlassPanel(
     dark: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
-
     val glassBrush = if (dark) {
         Brush.linearGradient(
             listOf(
@@ -695,7 +744,6 @@ fun FrostTextField(
     modifier: Modifier = Modifier,
     password: Boolean = false
 ) {
-
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -735,7 +783,6 @@ fun LiquidButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
@@ -775,7 +822,6 @@ fun ShopLogo(
     size: Dp,
     modifier: Modifier = Modifier
 ) {
-
     Box(
         modifier = modifier
             .size(size)
@@ -796,7 +842,6 @@ fun ShopLogo(
             ),
         contentAlignment = Alignment.Center
     ) {
-
         Image(
             painter = painterResource(id = R.drawable.logo),
             contentDescription = "MV Handmades logo",
@@ -814,7 +859,6 @@ fun ShopLogo(
 
 @Composable
 fun LoginScreen(dark: Boolean) {
-
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
@@ -828,19 +872,15 @@ fun LoginScreen(dark: Boolean) {
             .padding(horizontal = 22.dp),
         contentAlignment = Alignment.Center
     ) {
-
         GlassPanel(
             modifier = Modifier.fillMaxWidth(),
             dark = dark
         ) {
-
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-
                 ShopLogo(size = 124.dp)
-
                 Spacer(Modifier.height(18.dp))
 
                 Text(
@@ -895,11 +935,7 @@ fun LoginScreen(dark: Boolean) {
 
             if (error.isNotBlank()) {
                 Spacer(Modifier.height(12.dp))
-                Text(
-                    error,
-                    color = Color(0xFFB3261E),
-                    fontSize = 13.sp
-                )
+                Text(error, color = Color(0xFFB3261E), fontSize = 13.sp)
             }
 
             Spacer(Modifier.height(21.dp))
@@ -908,7 +944,6 @@ fun LoginScreen(dark: Boolean) {
                 text = if (loading) "Signing in..." else "Sign in",
                 modifier = Modifier.fillMaxWidth()
             ) {
-
                 if (loading) return@LiquidButton
 
                 if (email.isBlank() || password.isBlank()) {
@@ -918,17 +953,13 @@ fun LoginScreen(dark: Boolean) {
                     error = ""
 
                     FirebaseAuth.getInstance()
-                        .signInWithEmailAndPassword(
-                            email.trim(),
-                            password
-                        )
+                        .signInWithEmailAndPassword(email.trim(), password)
                         .addOnSuccessListener {
                             loading = false
                         }
                         .addOnFailureListener {
                             loading = false
-                            error =
-                                "Sign-in failed. Check your email and password."
+                            error = "Sign-in failed. Check your email and password."
                         }
                 }
             }
@@ -948,7 +979,6 @@ fun OrdersScreen(
     onDarkModeChange: (Boolean) -> Unit,
     onMonitoringChange: (Boolean) -> Unit
 ) {
-
     val context = activity
 
     var orders by remember {
@@ -957,29 +987,19 @@ fun OrdersScreen(
 
     var selectedTab by remember { mutableStateOf("Active") }
     var search by remember { mutableStateOf("") }
-
-    var selectedOrder by remember {
-        mutableStateOf<DocumentSnapshot?>(null)
-    }
-
-    var deleteOrder by remember {
-        mutableStateOf<DocumentSnapshot?>(null)
-    }
-
+    var selectedOrder by remember { mutableStateOf<DocumentSnapshot?>(null) }
+    var deleteOrder by remember { mutableStateOf<DocumentSnapshot?>(null) }
     var showTips by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
 
     DisposableEffect(Unit) {
-
         val registration = db.collection("orders")
             .orderBy("at", Query.Direction.DESCENDING)
             .addSnapshotListener { snapshot, exception ->
-
                 if (exception != null) {
-                    error = exception.localizedMessage
-                        ?: "Unable to load orders."
+                    error = exception.localizedMessage ?: "Unable to load orders."
                     loading = false
                 } else {
                     orders = snapshot?.documents ?: emptyList()
@@ -988,23 +1008,14 @@ fun OrdersScreen(
                 }
             }
 
-        onDispose {
-            registration.remove()
-        }
+        onDispose { registration.remove() }
     }
 
     // Start or stop background monitoring.
     LaunchedEffect(monitoringEnabled) {
-
         if (!monitoringEnabled) {
-
-            context.stopService(
-                Intent(context, OrderService::class.java)
-            )
-
-            WorkManager.getInstance(context)
-                .cancelUniqueWork("poll")
-
+            context.stopService(Intent(context, OrderService::class.java))
+            WorkManager.getInstance(context).cancelUniqueWork("poll")
             return@LaunchedEffect
         }
 
@@ -1014,29 +1025,25 @@ fun OrdersScreen(
                     Intent(context, OrderService::class.java)
                 )
             } else {
-                context.startService(
-                    Intent(context, OrderService::class.java)
-                )
+                context.startService(Intent(context, OrderService::class.java))
             }
 
             val constraints = WorkConstraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
 
-            val workRequest =
-                PeriodicWorkRequestBuilder<PollWorker>(
-                    15,
-                    TimeUnit.MINUTES
-                )
-                    .setConstraints(constraints)
-                    .build()
+            val workRequest = PeriodicWorkRequestBuilder<PollWorker>(
+                15,
+                TimeUnit.MINUTES
+            )
+                .setConstraints(constraints)
+                .build()
 
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 "poll",
                 ExistingPeriodicWorkPolicy.KEEP,
                 workRequest
             )
-
         } catch (_: Exception) {
         }
     }
@@ -1044,11 +1051,9 @@ fun OrdersScreen(
     val archivedCount = orders.count {
         it.getBoolean("archived") == true
     }
-
     val activeCount = orders.size - archivedCount
 
     val visibleOrders = orders.filter { order ->
-
         val archived = order.getBoolean("archived") == true
 
         val matchesTab = if (selectedTab == "Active") {
@@ -1072,60 +1077,56 @@ fun OrdersScreen(
             .fillMaxSize()
             .statusBarsPadding()
     ) {
-
-        // HEADER
+        // COMPACT HEADER
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 13.dp),
+                .padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-
-            ShopLogo(size = 49.dp)
-
-            Spacer(Modifier.width(12.dp))
+            ShopLogo(size = 42.dp)
+            Spacer(Modifier.width(8.dp))
 
             Column(Modifier.weight(1f)) {
-
                 Text(
                     "MV Handmades",
-                    fontSize = 21.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (dark) Color.White else Ink
+                    color = if (dark) Color.White else Ink,
+                    maxLines = 1
                 )
 
                 Text(
                     "Owner dashboard",
-                    fontSize = 12.sp,
+                    fontSize = 10.sp,
                     color = if (dark) Color(0xFFC6B6D4) else Muted
                 )
             }
 
             TextButton(
-                onClick = { showSettings = true }
+                onClick = { showSettings = true },
+                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 3.dp)
             ) {
                 Text(
                     "Settings",
-                    color = if (dark) Color(0xFFDCC5F5) else DeepViolet
+                    color = if (dark) Color(0xFFDCC5F5) else DeepViolet,
+                    fontSize = 11.sp
                 )
             }
 
             TextButton(
                 onClick = {
                     FirebaseAuth.getInstance().signOut()
-
-                    context.stopService(
-                        Intent(context, OrderService::class.java)
-                    )
-
-                    WorkManager.getInstance(context)
-                        .cancelUniqueWork("poll")
-                }
+                    context.stopService(Intent(context, OrderService::class.java))
+                    WorkManager.getInstance(context).cancelUniqueWork("poll")
+                },
+                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 3.dp)
             ) {
                 Text(
-                    "Sign out",
-                    color = if (dark) Color(0xFFDCC5F5) else DeepViolet
+                    "Exit",
+                    color = if (dark) Color(0xFFDCC5F5) else DeepViolet,
+                    fontSize = 11.sp
                 )
             }
         }
@@ -1133,64 +1134,45 @@ fun OrdersScreen(
         // OVERVIEW AND SEARCH: HIDDEN ON INCOME TAB
 
         if (selectedTab != "Income") {
-
             GlassPanel(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 14.dp),
                 dark = dark
             ) {
-
                 Text(
                     "Your shop overview",
-                    fontSize = 17.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (dark) Color.White else Ink
                 )
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(10.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-
-                    StatTile(
-                        "Active",
-                        activeCount.toString(),
-                        Modifier.weight(1f),
-                        dark
-                    )
-
-                    StatTile(
-                        "Archived",
-                        archivedCount.toString(),
-                        Modifier.weight(1f),
-                        dark
-                    )
-
-                    StatTile(
-                        "Total",
-                        orders.size.toString(),
-                        Modifier.weight(1f),
-                        dark
-                    )
+                    StatTile("Active", activeCount.toString(), Modifier.weight(1f), dark)
+                    StatTile("Archived", archivedCount.toString(), Modifier.weight(1f), dark)
+                    StatTile("Total", orders.size.toString(), Modifier.weight(1f), dark)
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(9.dp))
 
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 14.dp),
                 singleLine = true,
                 placeholder = {
                     Text(
                         "Search customer, phone or order ID",
-                        color = if (dark) Color(0xFFD1C2DE) else Muted
+                        color = if (dark) Color(0xFFD1C2DE) else Muted,
+                        fontSize = 13.sp
                     )
                 },
                 shape = RoundedCornerShape(20.dp),
@@ -1214,10 +1196,9 @@ fun OrdersScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 11.dp),
+                .padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-
             DashboardTab(
                 text = "Active ($activeCount)",
                 selected = selectedTab == "Active",
@@ -1225,7 +1206,7 @@ fun OrdersScreen(
                 onClick = { selectedTab = "Active" }
             )
 
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(5.dp))
 
             DashboardTab(
                 text = "Archived ($archivedCount)",
@@ -1234,7 +1215,7 @@ fun OrdersScreen(
                 onClick = { selectedTab = "Archived" }
             )
 
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(5.dp))
 
             DashboardTab(
                 text = "Income",
@@ -1246,11 +1227,14 @@ fun OrdersScreen(
             Spacer(Modifier.weight(1f))
 
             if (selectedTab != "Income") {
-                TextButton(onClick = { showTips = true }) {
+                TextButton(
+                    onClick = { showTips = true },
+                    contentPadding = PaddingValues(horizontal = 3.dp)
+                ) {
                     Text(
-                        "Alerts help",
+                        "Help",
                         color = if (dark) Color(0xFFDCC5F5) else DeepViolet,
-                        fontSize = 12.sp
+                        fontSize = 11.sp
                     )
                 }
             }
@@ -1260,14 +1244,14 @@ fun OrdersScreen(
             Text(
                 error,
                 color = Color(0xFFB3261E),
-                modifier = Modifier.padding(16.dp)
+                modifier = Modifier.padding(12.dp),
+                fontSize = 12.sp
             )
         }
 
         // TAB CONTENT
 
         when {
-
             loading -> {
                 Box(
                     Modifier.fillMaxSize(),
@@ -1278,31 +1262,28 @@ fun OrdersScreen(
             }
 
             selectedTab == "Income" -> {
-                IncomeScreen(
-                    orders = orders,
-                    dark = dark
-                )
+                IncomeScreen(orders = orders, dark = dark)
             }
 
             visibleOrders.isEmpty() -> {
+                // Compact empty state: no longer fills the entire remaining screen.
                 Box(
                     Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.TopCenter
                 ) {
                     GlassPanel(
                         modifier = Modifier.fillMaxWidth(),
                         dark = dark
                     ) {
-
                         Text(
                             if (selectedTab == "Active") {
                                 "No active orders yet 🌸"
                             } else {
                                 "No archived orders."
                             },
-                            fontSize = 19.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (dark) Color.White else Ink
                         )
@@ -1321,18 +1302,16 @@ fun OrdersScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        bottom = 28.dp
+                        start = 14.dp,
+                        end = 14.dp,
+                        bottom = 24.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(13.dp)
+                    verticalArrangement = Arrangement.spacedBy(11.dp)
                 ) {
-
                     items(
                         items = visibleOrders,
                         key = { it.id }
                     ) { order ->
-
                         OrderCard(
                             order = order,
                             archived = selectedTab == "Archived",
@@ -1344,9 +1323,7 @@ fun OrdersScreen(
                             onRestore = {
                                 order.reference.update("archived", false)
                             },
-                            onDelete = {
-                                deleteOrder = order
-                            }
+                            onDelete = { deleteOrder = order }
                         )
                     }
                 }
@@ -1357,16 +1334,9 @@ fun OrdersScreen(
     // SETTINGS DIALOG
 
     if (showSettings) {
-
         AlertDialog(
             onDismissRequest = { showSettings = false },
-
-            containerColor = if (dark) {
-                Color(0xFF392D45)
-            } else {
-                Color(0xFFF0E7F8)
-            },
-
+            containerColor = if (dark) Color(0xFF392D45) else Color(0xFFF0E7F8),
             title = {
                 Text(
                     "MV Store Settings",
@@ -1374,35 +1344,24 @@ fun OrdersScreen(
                     fontWeight = FontWeight.Bold
                 )
             },
-
             text = {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
-                ) {
-
+                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-
                         Column(Modifier.weight(1f)) {
                             Text(
                                 "Dark Mode",
                                 color = if (dark) Color.White else Ink,
                                 fontWeight = FontWeight.SemiBold
                             )
-
                             Text(
                                 "Use the dark lavender appearance.",
-                                color = if (dark) {
-                                    Color(0xFFC6B6D4)
-                                } else {
-                                    Muted
-                                },
+                                color = if (dark) Color(0xFFC6B6D4) else Muted,
                                 fontSize = 12.sp
                             )
                         }
-
                         Switch(
                             checked = dark,
                             onCheckedChange = onDarkModeChange
@@ -1417,29 +1376,22 @@ fun OrdersScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-
                         Column(Modifier.weight(1f)) {
                             Text(
                                 "Automatic Order Monitoring",
                                 color = if (dark) Color.White else Ink,
                                 fontWeight = FontWeight.SemiBold
                             )
-
                             Text(
                                 if (monitoringEnabled) {
                                     "Background order alerts are enabled."
                                 } else {
                                     "Background order alerts are paused."
                                 },
-                                color = if (dark) {
-                                    Color(0xFFC6B6D4)
-                                } else {
-                                    Muted
-                                },
+                                color = if (dark) Color(0xFFC6B6D4) else Muted,
                                 fontSize = 12.sp
                             )
                         }
-
                         Switch(
                             checked = monitoringEnabled,
                             onCheckedChange = onMonitoringChange
@@ -1449,20 +1401,13 @@ fun OrdersScreen(
                     Text(
                         "Turning off monitoring pauses background order notifications. " +
                             "Orders will still appear on the dashboard while you are signed in.",
-                        color = if (dark) {
-                            Color(0xFFC6B6D4)
-                        } else {
-                            Muted
-                        },
+                        color = if (dark) Color(0xFFC6B6D4) else Muted,
                         fontSize = 12.sp
                     )
                 }
             },
-
             confirmButton = {
-                TextButton(
-                    onClick = { showSettings = false }
-                ) {
+                TextButton(onClick = { showSettings = false }) {
                     Text(
                         "Done",
                         color = if (dark) Color(0xFFDCC5F5) else DeepViolet
@@ -1475,23 +1420,15 @@ fun OrdersScreen(
     // ORDER MANAGEMENT DIALOG
 
     selectedOrder?.let { order ->
-
         OrderActionsDialog(
             order = order,
             archived = order.getBoolean("archived") == true,
             dark = dark,
             onDismiss = { selectedOrder = null },
-
             onStatus = { status ->
-
                 if (status == "delivered") {
-                    order.reference.update(
-                        mapOf(
-                            "status" to status,
-                            "deliveredAt" to FieldValue.serverTimestamp()
-                        )
-                    ).addOnFailureListener {
-                        error = "Could not update order status."
+                    recordDeliveredIncome(order) {
+                        error = "Could not save delivered income. Please try again."
                     }
                 } else {
                     order.reference.update("status", status)
@@ -1499,37 +1436,29 @@ fun OrdersScreen(
                             error = "Could not update order status."
                         }
                 }
-
                 selectedOrder = null
             },
-
             onArchive = {
                 order.reference.update("archived", true)
                 selectedOrder = null
             },
-
             onRestore = {
                 order.reference.update("archived", false)
                 selectedOrder = null
             },
-
             onDelete = {
                 deleteOrder = order
                 selectedOrder = null
             },
-
             onCall = {
                 val intent = Intent(
                     Intent.ACTION_DIAL,
                     Uri.parse(
-                        "tel:" + Uri.encode(
-                            order.getString("phone") ?: ""
-                        )
+                        "tel:" + Uri.encode(order.getString("phone") ?: "")
                     )
                 )
                 context.startActivity(intent)
             },
-
             onWhatsApp = {
                 context.startActivity(waIntent(order))
             }
@@ -1539,30 +1468,22 @@ fun OrdersScreen(
     // PERMANENT DELETE CONFIRMATION
 
     deleteOrder?.let { order ->
-
         AlertDialog(
             onDismissRequest = { deleteOrder = null },
-
-            title = {
-                Text("Permanently delete order?")
-            },
-
+            title = { Text("Permanently delete order?") },
             text = {
                 Text(
                     "Order #${order.id.take(6).uppercase()} will be deleted " +
                         "from Firebase. This cannot be undone."
                 )
             },
-
             confirmButton = {
                 TextButton(
                     onClick = {
                         order.reference.delete()
                             .addOnFailureListener {
-                                error =
-                                    "Could not delete this order. Please try again."
+                                error = "Could not delete this order. Please try again."
                             }
-
                         deleteOrder = null
                     }
                 ) {
@@ -1572,7 +1493,6 @@ fun OrdersScreen(
                     )
                 }
             },
-
             dismissButton = {
                 TextButton(onClick = { deleteOrder = null }) {
                     Text("Cancel")
@@ -1584,14 +1504,12 @@ fun OrdersScreen(
     // NOTIFICATION HELP
 
     if (showTips) {
-
         val manufacturer = Build.MANUFACTURER.lowercase()
 
         val how = when {
             "realme" in manufacturer || "oppo" in manufacturer ->
                 "Realme: Settings > Apps > App management > MV Store. " +
-                    "Allow Auto-launch and background activity. " +
-                    "Lock MV Store in Recent apps."
+                    "Allow Auto-launch and background activity. Lock MV Store in Recent apps."
 
             "samsung" in manufacturer ->
                 "Samsung: Settings > Battery > Background usage limits. " +
@@ -1603,32 +1521,21 @@ fun OrdersScreen(
 
         AlertDialog(
             onDismissRequest = { showTips = false },
-
-            title = {
-                Text("Keep order alerts reliable")
-            },
-
-            text = {
-                Text(how)
-            },
-
+            title = { Text("Keep order alerts reliable") },
+            text = { Text(how) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         showTips = false
-
                         context.startActivity(
                             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                                .setData(
-                                    Uri.parse("package:${context.packageName}")
-                                )
+                                .setData(Uri.parse("package:${context.packageName}"))
                         )
                     }
                 ) {
                     Text("Open app settings")
                 }
             },
-
             dismissButton = {
                 TextButton(onClick = { showTips = false }) {
                     Text("Later")
@@ -1647,55 +1554,122 @@ fun IncomeScreen(
     orders: List<DocumentSnapshot>,
     dark: Boolean
 ) {
-
     var historySearch by remember { mutableStateOf("") }
-
-    var selectedIds by remember {
-        mutableStateOf<Set<String>>(emptySet())
-    }
-
-    var showDeleteConfirmation by remember {
-        mutableStateOf(false)
-    }
-
+    var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
 
-    val deliveredOrders = orders.filter {
-        it.getString("status")?.lowercase() == "delivered"
+    // Separate persistent income records and reset timestamps.
+    var incomeLedger by remember {
+        mutableStateOf<List<DocumentSnapshot>>(emptyList())
     }
 
-    val pendingOrders = orders.filter {
-        val status = it.getString("status")?.lowercase() ?: "new"
-        status != "delivered" && status != "cancelled"
+    var incomeSettings by remember {
+        mutableStateOf<DocumentSnapshot?>(null)
     }
 
-    val pendingIncome = pendingOrders.sumOf {
-        orderAmount(it)
+    var resetTarget by remember { mutableStateOf<String?>(null) }
+    var finalResetTarget by remember { mutableStateOf<String?>(null) }
+    var resetting by remember { mutableStateOf(false) }
+
+    // Listen to the permanent income ledger and reset settings.
+    DisposableEffect(Unit) {
+        val ledgerListener = db.collection(INCOME_LEDGER)
+            .addSnapshotListener { snapshot, exception ->
+                if (exception != null) {
+                    message = "Unable to load income records: ${exception.localizedMessage}"
+                } else {
+                    incomeLedger = snapshot?.documents ?: emptyList()
+                }
+            }
+
+        val settingsListener = db.collection(INCOME_SETTINGS)
+            .document(INCOME_SETTINGS_DOCUMENT)
+            .addSnapshotListener { snapshot, exception ->
+                if (exception != null) {
+                    message = "Unable to load income settings."
+                } else {
+                    incomeSettings = snapshot
+                }
+            }
+
+        onDispose {
+            ledgerListener.remove()
+            settingsListener.remove()
+        }
     }
 
-    val lifetimeIncome = deliveredOrders.sumOf {
-        orderAmount(it)
+    // Migrate existing delivered orders to the independent ledger.
+    // Existing ledger entries are never overwritten.
+    LaunchedEffect(orders) {
+        orders.filter {
+            it.getString("status")?.lowercase() == "delivered"
+        }.forEach { order ->
+            backfillDeliveredIncome(order)
+        }
     }
 
-    val monthlyIncome = deliveredOrders
-        .filter {
-            isInCurrentMonth(it.getTimestamp("deliveredAt"))
-        }
-        .sumOf {
-            orderAmount(it)
-        }
+    // Remove selections for orders that no longer exist.
+    LaunchedEffect(orders) {
+        val existingIds = orders.map { it.id }.toSet()
+        selectedIds = selectedIds.intersect(existingIds)
+    }
 
-    val yearlyIncome = deliveredOrders
-        .filter {
-            isInCurrentYear(it.getTimestamp("deliveredAt"))
-        }
-        .sumOf {
-            orderAmount(it)
-        }
+    val settings = incomeSettings
+
+    val pendingReset = settings?.getTimestamp("pendingResetAt")
+    val monthlyReset = settings?.getTimestamp("monthlyResetAt")
+    val yearlyReset = settings?.getTimestamp("yearlyResetAt")
+    val lifetimeReset = settings?.getTimestamp("lifetimeResetAt")
+
+    val ledgerOrderIds = incomeLedger.mapNotNull {
+        it.getString("orderId")
+    }.toSet()
+
+    // Pending orders exclude anything already recorded as earned.
+    val pendingOrders = orders.filter { order ->
+        val status = order.getString("status")?.lowercase() ?: "new"
+        val orderDate = order.getTimestamp("at")
+
+        status != "cancelled" &&
+            order.id !in ledgerOrderIds &&
+            isAfterCutoff(orderDate, pendingReset)
+    }
+
+    val pendingIncome = pendingOrders.sumOf { orderAmount(it) }
+
+    // Income comes from the permanent ledger, never from order documents.
+    val ledgerAfterLifetimeReset = incomeLedger.filter {
+        isAfterCutoff(
+            it.getTimestamp("deliveredAt"),
+            lifetimeReset
+        )
+    }
+
+    val lifetimeIncome = ledgerAfterLifetimeReset.sumOf {
+        (it.get("amount") as? Number)?.toDouble() ?: 0.0
+    }
+
+    val monthlyEntries = incomeLedger.filter {
+        val date = it.getTimestamp("deliveredAt")
+        isInCurrentMonth(date) && isAfterCutoff(date, monthlyReset)
+    }
+
+    val yearlyEntries = incomeLedger.filter {
+        val date = it.getTimestamp("deliveredAt")
+        isInCurrentYear(date) && isAfterCutoff(date, yearlyReset)
+    }
+
+    val monthlyIncome = monthlyEntries.sumOf {
+        (it.get("amount") as? Number)?.toDouble() ?: 0.0
+    }
+
+    val yearlyIncome = yearlyEntries.sumOf {
+        (it.get("amount") as? Number)?.toDouble() ?: 0.0
+    }
 
     val visibleHistory = orders.filter { order ->
-
         val q = historySearch.trim().lowercase()
 
         q.isBlank() ||
@@ -1705,7 +1679,8 @@ fun IncomeScreen(
             (order.getString("status") ?: "").lowercase().contains(q)
     }
 
-    val selectedDocuments = visibleHistory.filter {
+    // Delete selected order records only. Ledger records are untouched.
+    val selectedDocuments = orders.filter {
         it.id in selectedIds
     }
 
@@ -1715,105 +1690,22 @@ fun IncomeScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            bottom = 32.dp
+            start = 14.dp,
+            end = 14.dp,
+            bottom = 28.dp
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-
         // INCOME SUMMARY
 
         item {
-
             GlassPanel(
                 modifier = Modifier.fillMaxWidth(),
                 dark = dark
             ) {
-
                 Text(
                     "Income overview",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (dark) Color.White else Ink
-                )
-
-                Spacer(Modifier.height(5.dp))
-
-                Text(
-                    "Your shop's financial summary",
-                    fontSize = 12.sp,
-                    color = if (dark) Color(0xFFC6B6D4) else Muted
-                )
-
-                Spacer(Modifier.height(18.dp))
-
-                IncomeTile(
-                    title = "Pending income",
-                    amount = formatMoney(pendingIncome),
-                    subtitle = "${pendingOrders.size} orders awaiting delivery",
-                    dark = dark,
-                    accent = Color(0xFFB47C37)
-                )
-
-                Spacer(Modifier.height(11.dp))
-
-                IncomeTile(
-                    title = "Monthly earned income",
-                    amount = formatMoney(monthlyIncome),
-                    subtitle = "Delivered this month",
-                    dark = dark,
-                    accent = Color(0xFF39896C)
-                )
-
-                Spacer(Modifier.height(11.dp))
-
-                IncomeTile(
-                    title = "Yearly earned income",
-                    amount = formatMoney(yearlyIncome),
-                    subtitle = "Delivered this year",
-                    dark = dark,
-                    accent = Color(0xFF5379B5)
-                )
-
-                Spacer(Modifier.height(11.dp))
-
-                IncomeTile(
-                    title = "Lifetime earned income",
-                    amount = formatMoney(lifetimeIncome),
-                    subtitle = "${deliveredOrders.size} delivered orders",
-                    dark = dark,
-                    accent = DeepViolet
-                )
-            }
-        }
-
-        // INCOME CALCULATION NOTE
-
-        item {
-            Text(
-                "Only delivered orders count as earned income. " +
-                    "Cancelled orders are excluded. Older delivered orders " +
-                    "without a saved delivery date count toward lifetime income, " +
-                    "but not monthly or yearly totals.",
-                fontSize = 11.sp,
-                color = if (dark) Color(0xFFC6B6D4) else Muted,
-                modifier = Modifier.padding(horizontal = 5.dp)
-            )
-        }
-
-        // FOREVER HISTORY HEADER
-
-        item {
-
-            GlassPanel(
-                modifier = Modifier.fillMaxWidth(),
-                dark = dark
-            ) {
-
-                Text(
-                    "Forever History",
-                    fontSize = 20.sp,
+                    fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (dark) Color.White else Ink
                 )
@@ -1821,12 +1713,92 @@ fun IncomeScreen(
                 Spacer(Modifier.height(4.dp))
 
                 Text(
-                    "Your complete order history",
-                    fontSize = 12.sp,
+                    "Your shop's financial summary",
+                    fontSize = 11.sp,
                     color = if (dark) Color(0xFFC6B6D4) else Muted
                 )
 
                 Spacer(Modifier.height(13.dp))
+
+                IncomeTile(
+                    title = "Pending income",
+                    amount = formatMoney(pendingIncome),
+                    subtitle = "${pendingOrders.size} orders awaiting delivery",
+                    dark = dark,
+                    accent = Color(0xFFB47C37),
+                    onReset = { resetTarget = "pending" }
+                )
+
+                Spacer(Modifier.height(9.dp))
+
+                IncomeTile(
+                    title = "Monthly earned income",
+                    amount = formatMoney(monthlyIncome),
+                    subtitle = "${monthlyEntries.size} recorded deliveries this month",
+                    dark = dark,
+                    accent = Color(0xFF39896C),
+                    onReset = { resetTarget = "monthly" }
+                )
+
+                Spacer(Modifier.height(9.dp))
+
+                IncomeTile(
+                    title = "Yearly earned income",
+                    amount = formatMoney(yearlyIncome),
+                    subtitle = "${yearlyEntries.size} recorded deliveries this year",
+                    dark = dark,
+                    accent = Color(0xFF5379B5),
+                    onReset = { resetTarget = "yearly" }
+                )
+
+                Spacer(Modifier.height(9.dp))
+
+                IncomeTile(
+                    title = "Lifetime earned income",
+                    amount = formatMoney(lifetimeIncome),
+                    subtitle = "${ledgerAfterLifetimeReset.size} recorded income entries",
+                    dark = dark,
+                    accent = DeepViolet,
+                    onReset = { resetTarget = "lifetime" }
+                )
+            }
+        }
+
+        item {
+            Text(
+                "Income is saved separately from orders. Deleting an order does not " +
+                    "remove its recorded earnings. Each reset affects only its own total. " +
+                    "Older delivered orders without a delivery date use their order date " +
+                    "for monthly/yearly calculations when available.",
+                fontSize = 10.sp,
+                color = if (dark) Color(0xFFC6B6D4) else Muted,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+        }
+
+        // FOREVER HISTORY HEADER
+
+        item {
+            GlassPanel(
+                modifier = Modifier.fillMaxWidth(),
+                dark = dark
+            ) {
+                Text(
+                    "Forever History",
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (dark) Color.White else Ink
+                )
+
+                Spacer(Modifier.height(3.dp))
+
+                Text(
+                    "Your complete order history",
+                    fontSize = 11.sp,
+                    color = if (dark) Color(0xFFC6B6D4) else Muted
+                )
+
+                Spacer(Modifier.height(11.dp))
 
                 OutlinedTextField(
                     value = historySearch,
@@ -1854,51 +1826,45 @@ fun IncomeScreen(
                     )
                 )
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(9.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-
                     Row(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-
                         Checkbox(
                             checked = allVisibleSelected,
                             onCheckedChange = { checked ->
-
                                 selectedIds = if (checked) {
                                     selectedIds + visibleHistory.map { it.id }
                                 } else {
                                     selectedIds - visibleHistory.map { it.id }.toSet()
                                 }
                             },
-                            colors = CheckboxDefaults.colors(
-                                checkedColor = Violet
-                            )
+                            colors = CheckboxDefaults.colors(checkedColor = Violet)
                         )
 
                         Text(
                             "Select all visible",
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             color = if (dark) Color.White else Ink
                         )
                     }
 
                     Text(
                         "${selectedIds.size} selected",
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         color = if (dark) Color(0xFFDCC5F5) else DeepViolet,
                         fontWeight = FontWeight.Bold
                     )
                 }
 
                 if (selectedIds.isNotEmpty()) {
-
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(7.dp))
 
                     LiquidButton(
                         text = if (deleting) {
@@ -1908,23 +1874,21 @@ fun IncomeScreen(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        if (!deleting) {
-                            showDeleteConfirmation = true
-                        }
+                        if (!deleting) showDeleteConfirmation = true
                     }
                 }
             }
         }
 
-        // DELETE FEEDBACK
+        // FEEDBACK
 
         if (message.isNotBlank()) {
             item {
                 Text(
                     message,
                     color = if (dark) Color(0xFFDCC5F5) else DeepViolet,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(horizontal = 5.dp)
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp)
                 )
             }
         }
@@ -1956,13 +1920,11 @@ fun IncomeScreen(
             items = visibleHistory,
             key = { "history_${it.id}" }
         ) { order ->
-
             ForeverHistoryCard(
                 order = order,
                 dark = dark,
                 selected = order.id in selectedIds,
                 onSelectionChange = { checked ->
-
                     selectedIds = if (checked) {
                         selectedIds + order.id
                     } else {
@@ -1973,23 +1935,145 @@ fun IncomeScreen(
         }
     }
 
-    // BULK DELETE CONFIRMATION
+    // FIRST RESET CONFIRMATION
 
-    if (showDeleteConfirmation) {
+    resetTarget?.let { target ->
+        val title = when (target) {
+            "pending" -> "Reset Pending Income?"
+            "monthly" -> "Reset Monthly Income?"
+            "yearly" -> "Reset Yearly Income?"
+            else -> "Reset Lifetime Income?"
+        }
 
         AlertDialog(
             onDismissRequest = {
-                if (!deleting) {
-                    showDeleteConfirmation = false
+                if (!resetting) resetTarget = null
+            },
+            containerColor = if (dark) Color(0xFF392D45) else Color(0xFFF0E7F8),
+            title = {
+                Text(
+                    title,
+                    color = if (dark) Color.White else Ink,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    "This will reset only this income value. Your orders and saved " +
+                        "income history will remain unchanged. New eligible income " +
+                        "will start accumulating again.",
+                    color = if (dark) Color.White else Ink
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        finalResetTarget = target
+                        resetTarget = null
+                    }
+                ) {
+                    Text(
+                        "Continue",
+                        color = if (dark) Color(0xFFDCC5F5) else DeepViolet
+                    )
                 }
             },
+            dismissButton = {
+                TextButton(onClick = { resetTarget = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 
-            containerColor = if (dark) {
-                Color(0xFF392D45)
-            } else {
-                Color(0xFFF0E7F8)
+    // SECOND, FINAL RESET CONFIRMATION
+
+    finalResetTarget?.let { target ->
+        val title = when (target) {
+            "pending" -> "Confirm Pending Reset"
+            "monthly" -> "Confirm Monthly Reset"
+            "yearly" -> "Confirm Yearly Reset"
+            else -> "Confirm Lifetime Reset"
+        }
+
+        val field = when (target) {
+            "pending" -> "pendingResetAt"
+            "monthly" -> "monthlyResetAt"
+            "yearly" -> "yearlyResetAt"
+            else -> "lifetimeResetAt"
+        }
+
+        AlertDialog(
+            onDismissRequest = {
+                if (!resetting) finalResetTarget = null
             },
+            containerColor = if (dark) Color(0xFF392D45) else Color(0xFFF0E7F8),
+            title = {
+                Text(
+                    title,
+                    color = if (dark) Color.White else Ink,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    "Are you absolutely sure? Only this selected income figure " +
+                        "will restart from zero. This action cannot be undone.",
+                    color = if (dark) Color.White else Ink
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !resetting,
+                    onClick = {
+                        resetting = true
 
+                        db.collection(INCOME_SETTINGS)
+                            .document(INCOME_SETTINGS_DOCUMENT)
+                            .set(
+                                mapOf(field to FieldValue.serverTimestamp()),
+                                SetOptions.merge()
+                            )
+                            .addOnSuccessListener {
+                                resetting = false
+                                finalResetTarget = null
+                                message = "Income value reset successfully. New income will accumulate from now."
+                            }
+                            .addOnFailureListener { exception ->
+                                resetting = false
+                                message = "Reset failed: ${exception.localizedMessage}"
+                                finalResetTarget = null
+                            }
+                    }
+                ) {
+                    Text(
+                        if (resetting) "Resetting..." else "Yes, reset this value",
+                        color = Color(0xFFB3261E)
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !resetting,
+                    onClick = { finalResetTarget = null }
+                ) {
+                    Text(
+                        "Go back",
+                        color = if (dark) Color(0xFFDCC5F5) else DeepViolet
+                    )
+                }
+            }
+        )
+    }
+
+    // BULK DELETE CONFIRMATION
+
+    if (showDeleteConfirmation) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!deleting) showDeleteConfirmation = false
+            },
+            containerColor = if (dark) Color(0xFF392D45) else Color(0xFFF0E7F8),
             title = {
                 Text(
                     "Delete selected history?",
@@ -1997,21 +2081,18 @@ fun IncomeScreen(
                     fontWeight = FontWeight.Bold
                 )
             },
-
             text = {
                 Text(
-                    "You are about to permanently delete " +
-                        "${selectedDocuments.size} order records from Firebase. " +
-                        "This cannot be undone. Income totals will be recalculated.",
+                    "You are about to permanently delete ${selectedDocuments.size} " +
+                        "order records from Firebase. This cannot be undone. " +
+                        "Saved income ledger entries will not be deleted.",
                     color = if (dark) Color.White else Ink
                 )
             },
-
             confirmButton = {
                 TextButton(
                     enabled = !deleting && selectedDocuments.isNotEmpty(),
                     onClick = {
-
                         deleting = true
                         message = ""
 
@@ -2021,7 +2102,7 @@ fun IncomeScreen(
                                 deleting = false
                                 showDeleteConfirmation = false
                                 selectedIds = emptySet()
-                                message = "Selected history deleted successfully."
+                                message = "Selected history deleted. Earned income records were preserved."
                             },
                             onFailure = {
                                 deleting = false
@@ -2037,13 +2118,10 @@ fun IncomeScreen(
                     )
                 }
             },
-
             dismissButton = {
                 TextButton(
                     enabled = !deleting,
-                    onClick = {
-                        showDeleteConfirmation = false
-                    }
+                    onClick = { showDeleteConfirmation = false }
                 ) {
                     Text(
                         "Cancel",
@@ -2056,7 +2134,7 @@ fun IncomeScreen(
 }
 
 // ---------------------------------------------------------
-// INCOME SUMMARY TILE
+// INCOME SUMMARY TILE WITH RESET BUTTON
 // ---------------------------------------------------------
 
 @Composable
@@ -2065,9 +2143,9 @@ fun IncomeTile(
     amount: String,
     subtitle: String,
     dark: Boolean,
-    accent: Color
+    accent: Color,
+    onReset: () -> Unit
 ) {
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -2075,15 +2153,9 @@ fun IncomeTile(
             .background(
                 Brush.linearGradient(
                     listOf(
-                        Color.White.copy(
-                            alpha = if (dark) 0.13f else 0.68f
-                        ),
-                        Color(0xFFDCC9EF).copy(
-                            alpha = if (dark) 0.18f else 0.48f
-                        ),
-                        Color.White.copy(
-                            alpha = if (dark) 0.10f else 0.62f
-                        )
+                        Color.White.copy(alpha = if (dark) 0.13f else 0.68f),
+                        Color(0xFFDCC9EF).copy(alpha = if (dark) 0.18f else 0.48f),
+                        Color.White.copy(alpha = if (dark) 0.10f else 0.62f)
                     )
                 )
             )
@@ -2092,34 +2164,45 @@ fun IncomeTile(
                 Color.White.copy(alpha = 0.75f),
                 RoundedCornerShape(21.dp)
             )
-            .padding(15.dp)
+            .padding(13.dp)
     ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                title,
+                modifier = Modifier.weight(1f),
+                fontSize = 12.sp,
+                color = if (dark) Color(0xFFD0C0DC) else Muted,
+                fontWeight = FontWeight.Medium
+            )
 
-        Text(
-            title,
-            fontSize = 12.sp,
-            color = if (dark) Color(0xFFD0C0DC) else Muted,
-            fontWeight = FontWeight.Medium
-        )
-
-        Spacer(Modifier.height(5.dp))
+            TextButton(
+                onClick = onReset,
+                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    "Reset",
+                    color = Color(0xFFB34E61),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
 
         Text(
             amount,
             fontSize = 21.sp,
             fontWeight = FontWeight.Bold,
-            color = if (dark) {
-                Color(0xFFDCC5F5)
-            } else {
-                accent
-            }
+            color = if (dark) Color(0xFFDCC5F5) else accent
         )
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(3.dp))
 
         Text(
             subtitle,
-            fontSize = 11.sp,
+            fontSize = 10.sp,
             color = if (dark) Color(0xFFC6B6D4) else Muted
         )
     }
@@ -2136,7 +2219,6 @@ fun ForeverHistoryCard(
     selected: Boolean,
     onSelectionChange: (Boolean) -> Unit
 ) {
-
     val status = order.getString("status") ?: "new"
     val orderedAt = order.getTimestamp("at")
     val deliveredAt = order.getTimestamp("deliveredAt")
@@ -2145,22 +2227,17 @@ fun ForeverHistoryCard(
         modifier = Modifier.fillMaxWidth(),
         dark = dark
     ) {
-
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-
             Checkbox(
                 checked = selected,
                 onCheckedChange = onSelectionChange,
-                colors = CheckboxDefaults.colors(
-                    checkedColor = Violet
-                )
+                colors = CheckboxDefaults.colors(checkedColor = Violet)
             )
 
             Column(Modifier.weight(1f)) {
-
                 Text(
                     "ORDER #${order.id.take(6).uppercase()}",
                     fontSize = 11.sp,
@@ -2188,13 +2265,9 @@ fun ForeverHistoryCard(
 
         Spacer(Modifier.height(8.dp))
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             StatusPill(status.uppercase())
-
             Spacer(Modifier.width(8.dp))
-
             Text(
                 "COD",
                 fontSize = 11.sp,
@@ -2257,7 +2330,6 @@ fun ForeverHistoryCard(
 
         if (itemsOf(order).isNotBlank()) {
             Spacer(Modifier.height(10.dp))
-
             Text(
                 itemsOf(order),
                 fontSize = 12.sp,
@@ -2278,7 +2350,6 @@ fun DashboardTab(
     dark: Boolean,
     onClick: () -> Unit
 ) {
-
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(15.dp))
@@ -2301,14 +2372,13 @@ fun DashboardTab(
                 RoundedCornerShape(15.dp)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 10.dp)
+            .padding(horizontal = 9.dp, vertical = 9.dp)
     ) {
-
         Text(
             text,
             color = if (dark) Color.White else Ink,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            fontSize = 12.sp
+            fontSize = 11.sp
         )
     }
 }
@@ -2324,22 +2394,15 @@ fun StatTile(
     modifier: Modifier = Modifier,
     dark: Boolean = false
 ) {
-
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(21.dp))
             .background(
                 Brush.linearGradient(
                     listOf(
-                        Color.White.copy(
-                            alpha = if (dark) 0.13f else 0.69f
-                        ),
-                        Color(0xFFDCC9EF).copy(
-                            alpha = if (dark) 0.18f else 0.50f
-                        ),
-                        Color.White.copy(
-                            alpha = if (dark) 0.10f else 0.65f
-                        )
+                        Color.White.copy(alpha = if (dark) 0.13f else 0.69f),
+                        Color(0xFFDCC9EF).copy(alpha = if (dark) 0.18f else 0.50f),
+                        Color.White.copy(alpha = if (dark) 0.10f else 0.65f)
                     )
                 )
             )
@@ -2348,13 +2411,12 @@ fun StatTile(
                 Color.White.copy(alpha = 0.85f),
                 RoundedCornerShape(21.dp)
             )
-            .padding(vertical = 15.dp, horizontal = 4.dp),
+            .padding(vertical = 12.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-
         Text(
             value,
-            fontSize = 25.sp,
+            fontSize = 23.sp,
             fontWeight = FontWeight.Bold,
             color = if (dark) Color(0xFFDCC5F5) else DeepViolet
         )
@@ -2363,7 +2425,7 @@ fun StatTile(
 
         Text(
             title,
-            fontSize = 11.sp,
+            fontSize = 10.sp,
             color = if (dark) Color(0xFFD0C0DC) else Muted
         )
     }
@@ -2383,7 +2445,6 @@ fun OrderCard(
     onRestore: () -> Unit,
     onDelete: () -> Unit
 ) {
-
     val status = (order.getString("status") ?: "new").uppercase()
     val name = order.getString("name") ?: "Customer"
     val phone = order.getString("phone") ?: ""
@@ -2394,14 +2455,11 @@ fun OrderCard(
         modifier = Modifier.fillMaxWidth(),
         dark = dark
     ) {
-
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-
             Column(Modifier.weight(1f)) {
-
                 Text(
                     "ORDER #${order.id.take(6).uppercase()}",
                     fontSize = 11.sp,
@@ -2433,7 +2491,6 @@ fun OrderCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-
             StatusPill(status)
 
             Text(
@@ -2482,7 +2539,6 @@ fun OrderCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-
             OutlinedButton(
                 onClick = onClick,
                 modifier = Modifier.weight(1f),
@@ -2532,7 +2588,6 @@ fun OrderCard(
 
 @Composable
 fun StatusPill(status: String) {
-
     val color = when (status.lowercase()) {
         "new" -> Color(0xFF477EAA)
         "confirmed" -> Color(0xFF8056B5)
@@ -2546,14 +2601,9 @@ fun StatusPill(status: String) {
         modifier = Modifier
             .clip(CircleShape)
             .background(color.copy(alpha = 0.13f))
-            .border(
-                1.dp,
-                color.copy(alpha = 0.40f),
-                CircleShape
-            )
+            .border(1.dp, color.copy(alpha = 0.40f), CircleShape)
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
-
         Text(
             status,
             color = color,
@@ -2580,7 +2630,6 @@ fun OrderActionsDialog(
     onCall: () -> Unit,
     onWhatsApp: () -> Unit
 ) {
-
     val statuses = listOf(
         "confirmed",
         "shipped",
@@ -2590,25 +2639,15 @@ fun OrderActionsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-
-        containerColor = if (dark) {
-            Color(0xFF392D45)
-        } else {
-            Color(0xFFF0E7F8)
-        },
-
+        containerColor = if (dark) Color(0xFF392D45) else Color(0xFFF0E7F8),
         title = {
             Text(
                 "Order #${order.id.take(6).uppercase()}",
                 color = if (dark) Color.White else Ink
             )
         },
-
         text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(
                     describe(order),
                     color = if (dark) Color.White else Ink
@@ -2625,18 +2664,13 @@ fun OrderActionsDialog(
                 )
 
                 statuses.forEach { status ->
-
                     TextButton(
                         onClick = { onStatus(status) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             "Mark $status",
-                            color = if (dark) {
-                                Color(0xFFDCC5F5)
-                            } else {
-                                DeepViolet
-                            }
+                            color = if (dark) Color(0xFFDCC5F5) else DeepViolet
                         )
                     }
                 }
@@ -2686,7 +2720,6 @@ fun OrderActionsDialog(
                 }
             }
         },
-
         confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text(
