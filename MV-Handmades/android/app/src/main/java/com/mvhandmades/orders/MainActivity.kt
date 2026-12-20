@@ -37,9 +37,16 @@ import androidx.work.Constraints as WorkConstraints
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.Timestamp
+import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 // ---------------------------------------------------------
@@ -91,6 +98,91 @@ fun waIntent(d: DocumentSnapshot): Intent {
 }
 
 // ---------------------------------------------------------
+// INCOME HELPERS
+// ---------------------------------------------------------
+
+fun orderAmount(order: DocumentSnapshot): Double {
+    return (order.get("total") as? Number)?.toDouble() ?: 0.0
+}
+
+fun formatMoney(amount: Double): String {
+    return NumberFormat.getCurrencyInstance(
+        Locale("en", "IN")
+    ).format(amount)
+}
+
+fun formatOrderDate(timestamp: Timestamp?): String {
+    if (timestamp == null) return "Not recorded"
+
+    return SimpleDateFormat(
+        "dd MMM yyyy, hh:mm a",
+        Locale.getDefault()
+    ).format(timestamp.toDate())
+}
+
+fun isInCurrentMonth(timestamp: Timestamp?): Boolean {
+    if (timestamp == null) return false
+
+    val delivered = Calendar.getInstance().apply {
+        time = timestamp.toDate()
+    }
+
+    val now = Calendar.getInstance()
+
+    return delivered.get(Calendar.YEAR) == now.get(Calendar.YEAR) &&
+        delivered.get(Calendar.MONTH) == now.get(Calendar.MONTH)
+}
+
+fun isInCurrentYear(timestamp: Timestamp?): Boolean {
+    if (timestamp == null) return false
+
+    val delivered = Calendar.getInstance().apply {
+        time = timestamp.toDate()
+    }
+
+    val now = Calendar.getInstance()
+
+    return delivered.get(Calendar.YEAR) == now.get(Calendar.YEAR)
+}
+
+// Delete Firestore documents safely in batches.
+// Firestore allows a maximum of 500 writes per batch.
+fun deleteOrdersInBatches(
+    documents: List<DocumentSnapshot>,
+    onSuccess: () -> Unit,
+    onFailure: (Exception) -> Unit
+) {
+    val chunks = documents.chunked(450)
+
+    fun commitChunk(index: Int) {
+        if (index >= chunks.size) {
+            onSuccess()
+            return
+        }
+
+        val batch = db.batch()
+
+        chunks[index].forEach { document ->
+            batch.delete(document.reference)
+        }
+
+        batch.commit()
+            .addOnSuccessListener {
+                commitChunk(index + 1)
+            }
+            .addOnFailureListener { exception ->
+                onFailure(exception)
+            }
+    }
+
+    if (documents.isEmpty()) {
+        onSuccess()
+    } else {
+        commitChunk(0)
+    }
+}
+
+// ---------------------------------------------------------
 // LAVENDER COLOUR SYSTEM
 // ---------------------------------------------------------
 
@@ -111,7 +203,6 @@ private val FrostBorder = Color(0xDFFFFFFF)
 
 fun alert(c: Context, d: DocumentSnapshot) {
 
-    // Do not send alerts when automatic monitoring is disabled.
     val monitoringEnabled = c.getSharedPreferences(
         SETTINGS_PREFS,
         Context.MODE_PRIVATE
@@ -187,7 +278,6 @@ class OrderService : Service() {
         startId: Int
     ): Int {
 
-        // Stop immediately if monitoring has been switched OFF.
         val monitoringEnabled = getSharedPreferences(
             SETTINGS_PREFS,
             MODE_PRIVATE
@@ -274,9 +364,7 @@ class PollWorker(
             )
             .getBoolean(KEY_MONITORING, true)
 
-        if (!monitoringEnabled) {
-            return Result.success()
-        }
+        if (!monitoringEnabled) return Result.success()
 
         if (FirebaseAuth.getInstance().currentUser == null) {
             return Result.success()
@@ -329,7 +417,6 @@ class BootReceiver : BroadcastReceiver() {
                     )
                 }
             } catch (_: Exception) {
-                // Android may restrict background service startup.
             }
         }
     }
@@ -379,20 +466,17 @@ fun MVStoreApp(activity: MainActivity) {
         )
     }
 
-    // Read the system theme outside remember.
-val systemDarkMode = isSystemInDarkTheme()
+    val systemDarkMode = isSystemInDarkTheme()
 
-// Saved dark mode preference.
-var darkMode by remember {
-    mutableStateOf(
-        preferences.getBoolean(
-            KEY_DARK_MODE,
-            systemDarkMode
+    var darkMode by remember {
+        mutableStateOf(
+            preferences.getBoolean(
+                KEY_DARK_MODE,
+                systemDarkMode
+            )
         )
-    )
-}
+    }
 
-    // Saved background monitoring preference.
     var monitoringEnabled by remember {
         mutableStateOf(
             preferences.getBoolean(KEY_MONITORING, true)
@@ -873,12 +957,15 @@ fun OrdersScreen(
 
     var selectedTab by remember { mutableStateOf("Active") }
     var search by remember { mutableStateOf("") }
+
     var selectedOrder by remember {
         mutableStateOf<DocumentSnapshot?>(null)
     }
+
     var deleteOrder by remember {
         mutableStateOf<DocumentSnapshot?>(null)
     }
+
     var showTips by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
@@ -906,7 +993,7 @@ fun OrdersScreen(
         }
     }
 
-    // Start or stop background monitoring according to the setting.
+    // Start or stop background monitoring.
     LaunchedEffect(monitoringEnabled) {
 
         if (!monitoringEnabled) {
@@ -951,7 +1038,6 @@ fun OrdersScreen(
             )
 
         } catch (_: Exception) {
-            // The live order screen can still work if service startup is restricted.
         }
     }
 
@@ -1044,85 +1130,86 @@ fun OrdersScreen(
             }
         }
 
-        // DASHBOARD STATISTICS
+        // OVERVIEW AND SEARCH: HIDDEN ON INCOME TAB
 
-        GlassPanel(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            dark = dark
-        ) {
+        if (selectedTab != "Income") {
 
-            Text(
-                "Your shop overview",
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (dark) Color.White else Ink
-            )
+            GlassPanel(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                dark = dark
+            ) {
+
+                Text(
+                    "Your shop overview",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (dark) Color.White else Ink
+                )
+
+                Spacer(Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+
+                    StatTile(
+                        "Active",
+                        activeCount.toString(),
+                        Modifier.weight(1f),
+                        dark
+                    )
+
+                    StatTile(
+                        "Archived",
+                        archivedCount.toString(),
+                        Modifier.weight(1f),
+                        dark
+                    )
+
+                    StatTile(
+                        "Total",
+                        orders.size.toString(),
+                        Modifier.weight(1f),
+                        dark
+                    )
+                }
+            }
 
             Spacer(Modifier.height(14.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(9.dp)
-            ) {
-
-                StatTile(
-                    "Active",
-                    activeCount.toString(),
-                    Modifier.weight(1f),
-                    dark
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                singleLine = true,
+                placeholder = {
+                    Text(
+                        "Search customer, phone or order ID",
+                        color = if (dark) Color(0xFFD1C2DE) else Muted
+                    )
+                },
+                shape = RoundedCornerShape(20.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Lavender,
+                    unfocusedBorderColor = if (dark) {
+                        Color.White.copy(alpha = 0.75f)
+                    } else {
+                        DeepViolet.copy(alpha = 0.55f)
+                    },
+                    focusedContainerColor = Color.White.copy(alpha = 0.20f),
+                    unfocusedContainerColor = Color.White.copy(alpha = 0.18f),
+                    focusedTextColor = if (dark) Color.White else Ink,
+                    unfocusedTextColor = if (dark) Color.White else Ink
                 )
-
-                StatTile(
-                    "Archived",
-                    archivedCount.toString(),
-                    Modifier.weight(1f),
-                    dark
-                )
-
-                StatTile(
-                    "Total",
-                    orders.size.toString(),
-                    Modifier.weight(1f),
-                    dark
-                )
-            }
+            )
         }
 
-        Spacer(Modifier.height(14.dp))
-
-        // SEARCH
-
-        OutlinedTextField(
-            value = search,
-            onValueChange = { search = it },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            singleLine = true,
-            placeholder = {
-                Text(
-                    "Search customer, phone or order ID",
-                    color = if (dark) Color(0xFFD1C2DE) else Muted
-                )
-            },
-            shape = RoundedCornerShape(20.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Lavender,
-                unfocusedBorderColor = if (dark) {
-                    Color.White.copy(alpha = 0.75f)
-                } else {
-                    DeepViolet.copy(alpha = 0.55f)
-                },
-                focusedContainerColor = Color.White.copy(alpha = 0.20f),
-                unfocusedContainerColor = Color.White.copy(alpha = 0.18f),
-                focusedTextColor = if (dark) Color.White else Ink,
-                unfocusedTextColor = if (dark) Color.White else Ink
-            )
-        )
-
-        // ACTIVE AND ARCHIVED TABS
+        // MAIN DASHBOARD TABS
 
         Row(
             modifier = Modifier
@@ -1138,7 +1225,7 @@ fun OrdersScreen(
                 onClick = { selectedTab = "Active" }
             )
 
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(7.dp))
 
             DashboardTab(
                 text = "Archived ($archivedCount)",
@@ -1147,14 +1234,25 @@ fun OrdersScreen(
                 onClick = { selectedTab = "Archived" }
             )
 
+            Spacer(Modifier.width(7.dp))
+
+            DashboardTab(
+                text = "Income",
+                selected = selectedTab == "Income",
+                dark = dark,
+                onClick = { selectedTab = "Income" }
+            )
+
             Spacer(Modifier.weight(1f))
 
-            TextButton(onClick = { showTips = true }) {
-                Text(
-                    "Alerts help",
-                    color = if (dark) Color(0xFFDCC5F5) else DeepViolet,
-                    fontSize = 12.sp
-                )
+            if (selectedTab != "Income") {
+                TextButton(onClick = { showTips = true }) {
+                    Text(
+                        "Alerts help",
+                        color = if (dark) Color(0xFFDCC5F5) else DeepViolet,
+                        fontSize = 12.sp
+                    )
+                }
             }
         }
 
@@ -1166,7 +1264,7 @@ fun OrdersScreen(
             )
         }
 
-        // ORDER LIST
+        // TAB CONTENT
 
         when {
 
@@ -1177,6 +1275,13 @@ fun OrdersScreen(
                 ) {
                     CircularProgressIndicator(color = Violet)
                 }
+            }
+
+            selectedTab == "Income" -> {
+                IncomeScreen(
+                    orders = orders,
+                    dark = dark
+                )
             }
 
             visibleOrders.isEmpty() -> {
@@ -1378,7 +1483,23 @@ fun OrdersScreen(
             onDismiss = { selectedOrder = null },
 
             onStatus = { status ->
-                order.reference.update("status", status)
+
+                if (status == "delivered") {
+                    order.reference.update(
+                        mapOf(
+                            "status" to status,
+                            "deliveredAt" to FieldValue.serverTimestamp()
+                        )
+                    ).addOnFailureListener {
+                        error = "Could not update order status."
+                    }
+                } else {
+                    order.reference.update("status", status)
+                        .addOnFailureListener {
+                            error = "Could not update order status."
+                        }
+                }
+
                 selectedOrder = null
             },
 
@@ -1518,6 +1639,635 @@ fun OrdersScreen(
 }
 
 // ---------------------------------------------------------
+// INCOME DASHBOARD AND FOREVER HISTORY
+// ---------------------------------------------------------
+
+@Composable
+fun IncomeScreen(
+    orders: List<DocumentSnapshot>,
+    dark: Boolean
+) {
+
+    var historySearch by remember { mutableStateOf("") }
+
+    var selectedIds by remember {
+        mutableStateOf<Set<String>>(emptySet())
+    }
+
+    var showDeleteConfirmation by remember {
+        mutableStateOf(false)
+    }
+
+    var deleting by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+
+    val deliveredOrders = orders.filter {
+        it.getString("status")?.lowercase() == "delivered"
+    }
+
+    val pendingOrders = orders.filter {
+        val status = it.getString("status")?.lowercase() ?: "new"
+        status != "delivered" && status != "cancelled"
+    }
+
+    val pendingIncome = pendingOrders.sumOf {
+        orderAmount(it)
+    }
+
+    val lifetimeIncome = deliveredOrders.sumOf {
+        orderAmount(it)
+    }
+
+    val monthlyIncome = deliveredOrders
+        .filter {
+            isInCurrentMonth(it.getTimestamp("deliveredAt"))
+        }
+        .sumOf {
+            orderAmount(it)
+        }
+
+    val yearlyIncome = deliveredOrders
+        .filter {
+            isInCurrentYear(it.getTimestamp("deliveredAt"))
+        }
+        .sumOf {
+            orderAmount(it)
+        }
+
+    val visibleHistory = orders.filter { order ->
+
+        val q = historySearch.trim().lowercase()
+
+        q.isBlank() ||
+            order.id.lowercase().contains(q) ||
+            (order.getString("name") ?: "").lowercase().contains(q) ||
+            (order.getString("phone") ?: "").contains(q) ||
+            (order.getString("status") ?: "").lowercase().contains(q)
+    }
+
+    val selectedDocuments = visibleHistory.filter {
+        it.id in selectedIds
+    }
+
+    val allVisibleSelected = visibleHistory.isNotEmpty() &&
+        visibleHistory.all { it.id in selectedIds }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            bottom = 32.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+
+        // INCOME SUMMARY
+
+        item {
+
+            GlassPanel(
+                modifier = Modifier.fillMaxWidth(),
+                dark = dark
+            ) {
+
+                Text(
+                    "Income overview",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (dark) Color.White else Ink
+                )
+
+                Spacer(Modifier.height(5.dp))
+
+                Text(
+                    "Your shop's financial summary",
+                    fontSize = 12.sp,
+                    color = if (dark) Color(0xFFC6B6D4) else Muted
+                )
+
+                Spacer(Modifier.height(18.dp))
+
+                IncomeTile(
+                    title = "Pending income",
+                    amount = formatMoney(pendingIncome),
+                    subtitle = "${pendingOrders.size} orders awaiting delivery",
+                    dark = dark,
+                    accent = Color(0xFFB47C37)
+                )
+
+                Spacer(Modifier.height(11.dp))
+
+                IncomeTile(
+                    title = "Monthly earned income",
+                    amount = formatMoney(monthlyIncome),
+                    subtitle = "Delivered this month",
+                    dark = dark,
+                    accent = Color(0xFF39896C)
+                )
+
+                Spacer(Modifier.height(11.dp))
+
+                IncomeTile(
+                    title = "Yearly earned income",
+                    amount = formatMoney(yearlyIncome),
+                    subtitle = "Delivered this year",
+                    dark = dark,
+                    accent = Color(0xFF5379B5)
+                )
+
+                Spacer(Modifier.height(11.dp))
+
+                IncomeTile(
+                    title = "Lifetime earned income",
+                    amount = formatMoney(lifetimeIncome),
+                    subtitle = "${deliveredOrders.size} delivered orders",
+                    dark = dark,
+                    accent = DeepViolet
+                )
+            }
+        }
+
+        // INCOME CALCULATION NOTE
+
+        item {
+            Text(
+                "Only delivered orders count as earned income. " +
+                    "Cancelled orders are excluded. Older delivered orders " +
+                    "without a saved delivery date count toward lifetime income, " +
+                    "but not monthly or yearly totals.",
+                fontSize = 11.sp,
+                color = if (dark) Color(0xFFC6B6D4) else Muted,
+                modifier = Modifier.padding(horizontal = 5.dp)
+            )
+        }
+
+        // FOREVER HISTORY HEADER
+
+        item {
+
+            GlassPanel(
+                modifier = Modifier.fillMaxWidth(),
+                dark = dark
+            ) {
+
+                Text(
+                    "Forever History",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (dark) Color.White else Ink
+                )
+
+                Spacer(Modifier.height(4.dp))
+
+                Text(
+                    "Your complete order history",
+                    fontSize = 12.sp,
+                    color = if (dark) Color(0xFFC6B6D4) else Muted
+                )
+
+                Spacer(Modifier.height(13.dp))
+
+                OutlinedTextField(
+                    value = historySearch,
+                    onValueChange = { historySearch = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            "Search name, phone, ID or status",
+                            fontSize = 12.sp
+                        )
+                    },
+                    shape = RoundedCornerShape(17.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Lavender,
+                        unfocusedBorderColor = if (dark) {
+                            Color.White.copy(alpha = 0.45f)
+                        } else {
+                            DeepViolet.copy(alpha = 0.40f)
+                        },
+                        focusedTextColor = if (dark) Color.White else Ink,
+                        unfocusedTextColor = if (dark) Color.White else Ink,
+                        focusedContainerColor = Color.White.copy(alpha = 0.08f),
+                        unfocusedContainerColor = Color.White.copy(alpha = 0.08f)
+                    )
+                )
+
+                Spacer(Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+
+                        Checkbox(
+                            checked = allVisibleSelected,
+                            onCheckedChange = { checked ->
+
+                                selectedIds = if (checked) {
+                                    selectedIds + visibleHistory.map { it.id }
+                                } else {
+                                    selectedIds - visibleHistory.map { it.id }.toSet()
+                                }
+                            },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = Violet
+                            )
+                        )
+
+                        Text(
+                            "Select all visible",
+                            fontSize = 12.sp,
+                            color = if (dark) Color.White else Ink
+                        )
+                    }
+
+                    Text(
+                        "${selectedIds.size} selected",
+                        fontSize = 12.sp,
+                        color = if (dark) Color(0xFFDCC5F5) else DeepViolet,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                if (selectedIds.isNotEmpty()) {
+
+                    Spacer(Modifier.height(8.dp))
+
+                    LiquidButton(
+                        text = if (deleting) {
+                            "Deleting..."
+                        } else {
+                            "Delete selected (${selectedIds.size})"
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (!deleting) {
+                            showDeleteConfirmation = true
+                        }
+                    }
+                }
+            }
+        }
+
+        // DELETE FEEDBACK
+
+        if (message.isNotBlank()) {
+            item {
+                Text(
+                    message,
+                    color = if (dark) Color(0xFFDCC5F5) else DeepViolet,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(horizontal = 5.dp)
+                )
+            }
+        }
+
+        // EMPTY HISTORY
+
+        if (visibleHistory.isEmpty()) {
+            item {
+                GlassPanel(
+                    modifier = Modifier.fillMaxWidth(),
+                    dark = dark
+                ) {
+                    Text(
+                        if (orders.isEmpty()) {
+                            "No order history yet 🌸"
+                        } else {
+                            "No matching orders found."
+                        },
+                        color = if (dark) Color.White else Ink,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        // HISTORY RECORDS
+
+        items(
+            items = visibleHistory,
+            key = { "history_${it.id}" }
+        ) { order ->
+
+            ForeverHistoryCard(
+                order = order,
+                dark = dark,
+                selected = order.id in selectedIds,
+                onSelectionChange = { checked ->
+
+                    selectedIds = if (checked) {
+                        selectedIds + order.id
+                    } else {
+                        selectedIds - order.id
+                    }
+                }
+            )
+        }
+    }
+
+    // BULK DELETE CONFIRMATION
+
+    if (showDeleteConfirmation) {
+
+        AlertDialog(
+            onDismissRequest = {
+                if (!deleting) {
+                    showDeleteConfirmation = false
+                }
+            },
+
+            containerColor = if (dark) {
+                Color(0xFF392D45)
+            } else {
+                Color(0xFFF0E7F8)
+            },
+
+            title = {
+                Text(
+                    "Delete selected history?",
+                    color = if (dark) Color.White else Ink,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+
+            text = {
+                Text(
+                    "You are about to permanently delete " +
+                        "${selectedDocuments.size} order records from Firebase. " +
+                        "This cannot be undone. Income totals will be recalculated.",
+                    color = if (dark) Color.White else Ink
+                )
+            },
+
+            confirmButton = {
+                TextButton(
+                    enabled = !deleting && selectedDocuments.isNotEmpty(),
+                    onClick = {
+
+                        deleting = true
+                        message = ""
+
+                        deleteOrdersInBatches(
+                            documents = selectedDocuments,
+                            onSuccess = {
+                                deleting = false
+                                showDeleteConfirmation = false
+                                selectedIds = emptySet()
+                                message = "Selected history deleted successfully."
+                            },
+                            onFailure = {
+                                deleting = false
+                                showDeleteConfirmation = false
+                                message = "Some records could not be deleted. Please refresh and try again."
+                            }
+                        )
+                    }
+                ) {
+                    Text(
+                        if (deleting) "Deleting..." else "Delete permanently",
+                        color = Color(0xFFB3261E)
+                    )
+                }
+            },
+
+            dismissButton = {
+                TextButton(
+                    enabled = !deleting,
+                    onClick = {
+                        showDeleteConfirmation = false
+                    }
+                ) {
+                    Text(
+                        "Cancel",
+                        color = if (dark) Color(0xFFDCC5F5) else DeepViolet
+                    )
+                }
+            }
+        )
+    }
+}
+
+// ---------------------------------------------------------
+// INCOME SUMMARY TILE
+// ---------------------------------------------------------
+
+@Composable
+fun IncomeTile(
+    title: String,
+    amount: String,
+    subtitle: String,
+    dark: Boolean,
+    accent: Color
+) {
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(21.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(
+                            alpha = if (dark) 0.13f else 0.68f
+                        ),
+                        Color(0xFFDCC9EF).copy(
+                            alpha = if (dark) 0.18f else 0.48f
+                        ),
+                        Color.White.copy(
+                            alpha = if (dark) 0.10f else 0.62f
+                        )
+                    )
+                )
+            )
+            .border(
+                1.dp,
+                Color.White.copy(alpha = 0.75f),
+                RoundedCornerShape(21.dp)
+            )
+            .padding(15.dp)
+    ) {
+
+        Text(
+            title,
+            fontSize = 12.sp,
+            color = if (dark) Color(0xFFD0C0DC) else Muted,
+            fontWeight = FontWeight.Medium
+        )
+
+        Spacer(Modifier.height(5.dp))
+
+        Text(
+            amount,
+            fontSize = 21.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (dark) {
+                Color(0xFFDCC5F5)
+            } else {
+                accent
+            }
+        )
+
+        Spacer(Modifier.height(4.dp))
+
+        Text(
+            subtitle,
+            fontSize = 11.sp,
+            color = if (dark) Color(0xFFC6B6D4) else Muted
+        )
+    }
+}
+
+// ---------------------------------------------------------
+// FOREVER HISTORY ORDER CARD
+// ---------------------------------------------------------
+
+@Composable
+fun ForeverHistoryCard(
+    order: DocumentSnapshot,
+    dark: Boolean,
+    selected: Boolean,
+    onSelectionChange: (Boolean) -> Unit
+) {
+
+    val status = order.getString("status") ?: "new"
+    val orderedAt = order.getTimestamp("at")
+    val deliveredAt = order.getTimestamp("deliveredAt")
+
+    GlassPanel(
+        modifier = Modifier.fillMaxWidth(),
+        dark = dark
+    ) {
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+
+            Checkbox(
+                checked = selected,
+                onCheckedChange = onSelectionChange,
+                colors = CheckboxDefaults.colors(
+                    checkedColor = Violet
+                )
+            )
+
+            Column(Modifier.weight(1f)) {
+
+                Text(
+                    "ORDER #${order.id.take(6).uppercase()}",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (dark) Color(0xFFC9B8D8) else Muted
+                )
+
+                Spacer(Modifier.height(4.dp))
+
+                Text(
+                    order.getString("name") ?: "Customer",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (dark) Color.White else Ink
+                )
+            }
+
+            Text(
+                formatMoney(orderAmount(order)),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (dark) Color(0xFFDCC5F5) else DeepViolet
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            StatusPill(status.uppercase())
+
+            Spacer(Modifier.width(8.dp))
+
+            Text(
+                "COD",
+                fontSize = 11.sp,
+                color = if (dark) Color(0xFFC9B8D8) else Muted
+            )
+        }
+
+        Spacer(Modifier.height(13.dp))
+
+        Text(
+            "Customer: ${order.getString("name") ?: "Customer"}",
+            fontSize = 13.sp,
+            color = if (dark) Color.White else Ink
+        )
+
+        Spacer(Modifier.height(5.dp))
+
+        Text(
+            "Phone: ${order.getString("phone") ?: "Not available"}",
+            fontSize = 12.sp,
+            color = if (dark) Color(0xFFC9B8D8) else Muted
+        )
+
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = 11.dp),
+            color = Color(0xFFBCA6D1).copy(alpha = 0.45f)
+        )
+
+        Text(
+            "Ordered date",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (dark) Color(0xFFDCC5F5) else DeepViolet
+        )
+
+        Text(
+            formatOrderDate(orderedAt),
+            fontSize = 12.sp,
+            color = if (dark) Color.White else Ink
+        )
+
+        Spacer(Modifier.height(9.dp))
+
+        Text(
+            "Delivered date",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (dark) Color(0xFFDCC5F5) else DeepViolet
+        )
+
+        Text(
+            if (status.lowercase() == "delivered") {
+                formatOrderDate(deliveredAt)
+            } else {
+                "Not delivered yet"
+            },
+            fontSize = 12.sp,
+            color = if (dark) Color.White else Ink
+        )
+
+        if (itemsOf(order).isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+
+            Text(
+                itemsOf(order),
+                fontSize = 12.sp,
+                color = if (dark) Color(0xFFC9B8D8) else Muted
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------
 // DASHBOARD TAB
 // ---------------------------------------------------------
 
@@ -1551,14 +2301,14 @@ fun DashboardTab(
                 RoundedCornerShape(15.dp)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = 11.dp, vertical = 10.dp)
     ) {
 
         Text(
             text,
             color = if (dark) Color.White else Ink,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            fontSize = 13.sp
+            fontSize = 12.sp
         )
     }
 }
