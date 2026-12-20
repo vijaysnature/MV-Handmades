@@ -379,15 +379,18 @@ fun MVStoreApp(activity: MainActivity) {
         )
     }
 
-    // Saved dark mode preference.
-    var darkMode by remember {
-        mutableStateOf(
-            preferences.getBoolean(
-                KEY_DARK_MODE,
-                isSystemInDarkTheme()
-            )
+    // Read the system theme outside remember.
+val systemDarkMode = isSystemInDarkTheme()
+
+// Saved dark mode preference.
+var darkMode by remember {
+    mutableStateOf(
+        preferences.getBoolean(
+            KEY_DARK_MODE,
+            systemDarkMode
         )
-    }
+    )
+}
 
     // Saved background monitoring preference.
     var monitoringEnabled by remember {
