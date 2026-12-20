@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.*
@@ -33,7 +34,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.core.view.WindowCompat
 import androidx.work.*
 import androidx.work.Constraints as WorkConstraints
-import coil.compose.AsyncImage
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
@@ -46,11 +46,12 @@ import java.util.concurrent.TimeUnit
 // APP CONFIGURATION
 // ---------------------------------------------------------
 
-private const val SHOP_LOGO_URL =
-    "https://raw.githubusercontent.com/vijaysnature/MV-Handmades/main/public/logo.png"
-
 private const val NOTIFICATION_CHANNEL = "orders"
 private const val SERVICE_CHANNEL = "live"
+
+private const val SETTINGS_PREFS = "app_settings"
+private const val KEY_DARK_MODE = "dark_mode"
+private const val KEY_MONITORING = "monitor_orders"
 
 val db get() = FirebaseFirestore.getInstance()
 
@@ -109,6 +110,15 @@ private val FrostBorder = Color(0xDFFFFFFF)
 // ---------------------------------------------------------
 
 fun alert(c: Context, d: DocumentSnapshot) {
+
+    // Do not send alerts when automatic monitoring is disabled.
+    val monitoringEnabled = c.getSharedPreferences(
+        SETTINGS_PREFS,
+        Context.MODE_PRIVATE
+    ).getBoolean(KEY_MONITORING, true)
+
+    if (!monitoringEnabled) return
+
     val seen = c.getSharedPreferences("seen", 0)
 
     if (seen.getBoolean(d.id, false)) return
@@ -177,6 +187,19 @@ class OrderService : Service() {
         startId: Int
     ): Int {
 
+        // Stop immediately if monitoring has been switched OFF.
+        val monitoringEnabled = getSharedPreferences(
+            SETTINGS_PREFS,
+            MODE_PRIVATE
+        ).getBoolean(KEY_MONITORING, true)
+
+        if (!monitoringEnabled) {
+            registration?.remove()
+            registration = null
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         val manager = getSystemService(NotificationManager::class.java)
 
         manager.createNotificationChannel(
@@ -243,6 +266,18 @@ class PollWorker(
 ) : Worker(context, parameters) {
 
     override fun doWork(): Result {
+
+        val monitoringEnabled = applicationContext
+            .getSharedPreferences(
+                SETTINGS_PREFS,
+                Context.MODE_PRIVATE
+            )
+            .getBoolean(KEY_MONITORING, true)
+
+        if (!monitoringEnabled) {
+            return Result.success()
+        }
+
         if (FirebaseAuth.getInstance().currentUser == null) {
             return Result.success()
         }
@@ -274,7 +309,15 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
 
-        if (FirebaseAuth.getInstance().currentUser != null) {
+        val monitoringEnabled = context.getSharedPreferences(
+            SETTINGS_PREFS,
+            Context.MODE_PRIVATE
+        ).getBoolean(KEY_MONITORING, true)
+
+        if (
+            monitoringEnabled &&
+            FirebaseAuth.getInstance().currentUser != null
+        ) {
             try {
                 if (Build.VERSION.SDK_INT >= 26) {
                     context.startForegroundService(
@@ -301,7 +344,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Hide the default app bar so the Compose screen fills the display.
         actionBar?.hide()
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -330,7 +372,43 @@ fun MVStoreApp(activity: MainActivity) {
         mutableStateOf(FirebaseAuth.getInstance().currentUser)
     }
 
-    val darkSystem = isSystemInDarkTheme()
+    val preferences = remember {
+        activity.getSharedPreferences(
+            SETTINGS_PREFS,
+            Context.MODE_PRIVATE
+        )
+    }
+
+    // Saved dark mode preference.
+    var darkMode by remember {
+        mutableStateOf(
+            preferences.getBoolean(
+                KEY_DARK_MODE,
+                isSystemInDarkTheme()
+            )
+        )
+    }
+
+    // Saved background monitoring preference.
+    var monitoringEnabled by remember {
+        mutableStateOf(
+            preferences.getBoolean(KEY_MONITORING, true)
+        )
+    }
+
+    val onDarkModeChange: (Boolean) -> Unit = { enabled ->
+        darkMode = enabled
+        preferences.edit()
+            .putBoolean(KEY_DARK_MODE, enabled)
+            .apply()
+    }
+
+    val onMonitoringChange: (Boolean) -> Unit = { enabled ->
+        monitoringEnabled = enabled
+        preferences.edit()
+            .putBoolean(KEY_MONITORING, enabled)
+            .apply()
+    }
 
     DisposableEffect(Unit) {
         val listener = FirebaseAuth.AuthStateListener {
@@ -345,9 +423,9 @@ fun MVStoreApp(activity: MainActivity) {
     }
 
     val pageBackground =
-        if (darkSystem) Color(0xFF21182C) else FrostBackground
+        if (darkMode) Color(0xFF21182C) else FrostBackground
 
-    val colors = if (darkSystem) {
+    val colors = if (darkMode) {
         darkColorScheme(
             primary = Lavender,
             onPrimary = Ink,
@@ -368,11 +446,17 @@ fun MVStoreApp(activity: MainActivity) {
     }
 
     MaterialTheme(colorScheme = colors) {
-        LiquidBackground(darkSystem) {
+        LiquidBackground(darkMode) {
             if (user == null) {
-                LoginScreen(darkSystem)
+                LoginScreen(darkMode)
             } else {
-                OrdersScreen(activity, darkSystem)
+                OrdersScreen(
+                    activity = activity,
+                    dark = darkMode,
+                    monitoringEnabled = monitoringEnabled,
+                    onDarkModeChange = onDarkModeChange,
+                    onMonitoringChange = onMonitoringChange
+                )
             }
         }
     }
@@ -626,16 +710,8 @@ fun ShopLogo(
         contentAlignment = Alignment.Center
     ) {
 
-        // Fallback initials remain visible if the image cannot load.
-        Text(
-            "MV",
-            fontSize = (size.value * 0.30f).sp,
-            color = DeepViolet,
-            fontWeight = FontWeight.ExtraBold
-        )
-
-        AsyncImage(
-            model = SHOP_LOGO_URL,
+        Image(
+            painter = painterResource(id = R.drawable.logo),
             contentDescription = "MV Handmades logo",
             modifier = Modifier
                 .fillMaxSize()
@@ -780,7 +856,10 @@ fun LoginScreen(dark: Boolean) {
 @Composable
 fun OrdersScreen(
     activity: MainActivity,
-    dark: Boolean
+    dark: Boolean,
+    monitoringEnabled: Boolean,
+    onDarkModeChange: (Boolean) -> Unit,
+    onMonitoringChange: (Boolean) -> Unit
 ) {
 
     val context = activity
@@ -798,6 +877,7 @@ fun OrdersScreen(
         mutableStateOf<DocumentSnapshot?>(null)
     }
     var showTips by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
 
@@ -823,7 +903,21 @@ fun OrdersScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
+    // Start or stop background monitoring according to the setting.
+    LaunchedEffect(monitoringEnabled) {
+
+        if (!monitoringEnabled) {
+
+            context.stopService(
+                Intent(context, OrderService::class.java)
+            )
+
+            WorkManager.getInstance(context)
+                .cancelUniqueWork("poll")
+
+            return@LaunchedEffect
+        }
+
         try {
             if (Build.VERSION.SDK_INT >= 26) {
                 context.startForegroundService(
@@ -920,12 +1014,24 @@ fun OrdersScreen(
             }
 
             TextButton(
+                onClick = { showSettings = true }
+            ) {
+                Text(
+                    "Settings",
+                    color = if (dark) Color(0xFFDCC5F5) else DeepViolet
+                )
+            }
+
+            TextButton(
                 onClick = {
                     FirebaseAuth.getInstance().signOut()
 
                     context.stopService(
                         Intent(context, OrderService::class.java)
                     )
+
+                    WorkManager.getInstance(context)
+                        .cancelUniqueWork("poll")
                 }
             ) {
                 Text(
@@ -1138,6 +1244,124 @@ fun OrdersScreen(
                 }
             }
         }
+    }
+
+    // SETTINGS DIALOG
+
+    if (showSettings) {
+
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+
+            containerColor = if (dark) {
+                Color(0xFF392D45)
+            } else {
+                Color(0xFFF0E7F8)
+            },
+
+            title = {
+                Text(
+                    "MV Store Settings",
+                    color = if (dark) Color.White else Ink,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Dark Mode",
+                                color = if (dark) Color.White else Ink,
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            Text(
+                                "Use the dark lavender appearance.",
+                                color = if (dark) {
+                                    Color(0xFFC6B6D4)
+                                } else {
+                                    Muted
+                                },
+                                fontSize = 12.sp
+                            )
+                        }
+
+                        Switch(
+                            checked = dark,
+                            onCheckedChange = onDarkModeChange
+                        )
+                    }
+
+                    HorizontalDivider(
+                        color = Color(0xFFBCA6D1).copy(alpha = 0.55f)
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Automatic Order Monitoring",
+                                color = if (dark) Color.White else Ink,
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            Text(
+                                if (monitoringEnabled) {
+                                    "Background order alerts are enabled."
+                                } else {
+                                    "Background order alerts are paused."
+                                },
+                                color = if (dark) {
+                                    Color(0xFFC6B6D4)
+                                } else {
+                                    Muted
+                                },
+                                fontSize = 12.sp
+                            )
+                        }
+
+                        Switch(
+                            checked = monitoringEnabled,
+                            onCheckedChange = onMonitoringChange
+                        )
+                    }
+
+                    Text(
+                        "Turning off monitoring pauses background order notifications. " +
+                            "Orders will still appear on the dashboard while you are signed in.",
+                        color = if (dark) {
+                            Color(0xFFC6B6D4)
+                        } else {
+                            Muted
+                        },
+                        fontSize = 12.sp
+                    )
+                }
+            },
+
+            confirmButton = {
+                TextButton(
+                    onClick = { showSettings = false }
+                ) {
+                    Text(
+                        "Done",
+                        color = if (dark) Color(0xFFDCC5F5) else DeepViolet
+                    )
+                }
+            }
+        )
     }
 
     // ORDER MANAGEMENT DIALOG
