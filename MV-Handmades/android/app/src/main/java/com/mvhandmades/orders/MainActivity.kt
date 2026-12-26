@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +51,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------
 // APP CONFIGURATION
@@ -971,6 +974,7 @@ fun LoginScreen(dark: Boolean) {
 // ORDERS DASHBOARD
 // ---------------------------------------------------------
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OrdersScreen(
     activity: MainActivity,
@@ -985,8 +989,12 @@ fun OrdersScreen(
         mutableStateOf<List<DocumentSnapshot>>(emptyList())
     }
 
+    // The Home destination always opens on the Orders dashboard.
+    var selectedSection by remember { mutableStateOf("Home") }
     var selectedTab by remember { mutableStateOf("Active") }
     var search by remember { mutableStateOf("") }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
     var selectedOrder by remember { mutableStateOf<DocumentSnapshot?>(null) }
     var deleteOrder by remember { mutableStateOf<DocumentSnapshot?>(null) }
     var showTips by remember { mutableStateOf(false) }
@@ -1072,11 +1080,108 @@ fun OrdersScreen(
         matchesTab && matchesSearch
     }
 
-    Column(
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = true,
+        drawerContent = {
+            ModalDrawerSheet(
+                drawerContainerColor = if (dark) Color(0xFF30243B) else Color(0xFFF2EAF9),
+                drawerContentColor = if (dark) Color.White else Ink
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 18.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ShopLogo(size = 52.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                "MV Store",
+                                fontSize = 21.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (dark) Color.White else Ink
+                            )
+                            Text(
+                                "Business workspace",
+                                fontSize = 11.sp,
+                                color = if (dark) Color(0xFFC6B6D4) else Muted
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(22.dp))
+                    Text(
+                        "MAIN",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (dark) Color(0xFFC6B6D4) else Muted,
+                        modifier = Modifier.padding(start = 12.dp, bottom = 7.dp)
+                    )
+                    MVStoreDrawerItem("🏠", "Home · Orders", selectedSection == "Home", dark) {
+                        selectedSection = "Home"
+                        selectedTab = "Active"
+                        scope.launch { drawerState.close() }
+                    }
+                    MVStoreDrawerItem("💰", "Income & History", selectedSection == "Income", dark) {
+                        selectedSection = "Income"
+                        scope.launch { drawerState.close() }
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        color = Color(0xFFBCA6D1).copy(alpha = 0.45f)
+                    )
+                    Text(
+                        "BUSINESS SUITE",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (dark) Color(0xFFC6B6D4) else Muted,
+                        modifier = Modifier.padding(start = 12.dp, bottom = 7.dp)
+                    )
+                    MVStoreDrawerItem("📊", "Finance & Expenses", selectedSection == "Finance", dark) {
+                        selectedSection = "Finance"
+                        scope.launch { drawerState.close() }
+                    }
+                    MVStoreDrawerItem("📈", "Analytics · Profit/Loss", selectedSection == "Analytics", dark) {
+                        selectedSection = "Analytics"
+                        scope.launch { drawerState.close() }
+                    }
+                    MVStoreDrawerItem("🎯", "Goals & Forecasts", selectedSection == "Goals", dark) {
+                        selectedSection = "Goals"
+                        scope.launch { drawerState.close() }
+                    }
+                    MVStoreDrawerItem("📝", "Notepad", selectedSection == "Notepad", dark) {
+                        selectedSection = "Notepad"
+                        scope.launch { drawerState.close() }
+                    }
+                    MVStoreDrawerItem("🧮", "Calculator", selectedSection == "Calculator", dark) {
+                        selectedSection = "Calculator"
+                        scope.launch { drawerState.close() }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = Color(0xFFBCA6D1).copy(alpha = 0.45f))
+                    MVStoreDrawerItem("⚙️", "Settings", false, dark) {
+                        showSettings = true
+                        scope.launch { drawerState.close() }
+                    }
+                    Text(
+                        "MV Handmades · Owner app",
+                        fontSize = 10.sp,
+                        color = if (dark) Color(0xFFC6B6D4) else Muted,
+                        modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 12.dp)
+                    )
+                }
+            }
+        }
+    ) {
+      if (selectedSection == "Home" || selectedSection == "Income" || selectedSection == "Finance" || selectedSection == "Analytics" || selectedSection == "Goals") {
+       Column(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
-    ) {
+       ) {
         // COMPACT HEADER
 
         Row(
@@ -1085,7 +1190,14 @@ fun OrdersScreen(
                 .padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ShopLogo(size = 42.dp)
+            IconButton(
+                onClick = { scope.launch { drawerState.open() } },
+                modifier = Modifier.size(42.dp)
+            ) {
+                Text("☰", fontSize = 25.sp, color = if (dark) Color.White else DeepViolet)
+            }
+            Spacer(Modifier.width(5.dp))
+            ShopLogo(size = 38.dp)
             Spacer(Modifier.width(8.dp))
 
             Column(Modifier.weight(1f)) {
@@ -1105,11 +1217,11 @@ fun OrdersScreen(
             }
 
             TextButton(
-                onClick = { showSettings = true },
-                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 3.dp)
+                onClick = { showTips = true },
+                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 3.dp)
             ) {
                 Text(
-                    "Settings",
+                    "Help",
                     color = if (dark) Color(0xFFDCC5F5) else DeepViolet,
                     fontSize = 11.sp
                 )
@@ -1131,9 +1243,9 @@ fun OrdersScreen(
             }
         }
 
-        // OVERVIEW AND SEARCH: HIDDEN ON INCOME TAB
+        // OVERVIEW AND SEARCH: HOME ONLY
 
-        if (selectedTab != "Income") {
+        if (selectedSection == "Home") {
             GlassPanel(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1191,8 +1303,8 @@ fun OrdersScreen(
             )
         }
 
-        // MAIN DASHBOARD TABS
-
+        // ORDER FILTERS — kept inside Home only.
+        if (selectedSection == "Home") {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1217,27 +1329,8 @@ fun OrdersScreen(
 
             Spacer(Modifier.width(5.dp))
 
-            DashboardTab(
-                text = "Income",
-                selected = selectedTab == "Income",
-                dark = dark,
-                onClick = { selectedTab = "Income" }
-            )
-
             Spacer(Modifier.weight(1f))
-
-            if (selectedTab != "Income") {
-                TextButton(
-                    onClick = { showTips = true },
-                    contentPadding = PaddingValues(horizontal = 3.dp)
-                ) {
-                    Text(
-                        "Help",
-                        color = if (dark) Color(0xFFDCC5F5) else DeepViolet,
-                        fontSize = 11.sp
-                    )
-                }
-            }
+        }
         }
 
         if (error.isNotBlank()) {
@@ -1261,8 +1354,47 @@ fun OrdersScreen(
                 }
             }
 
-            selectedTab == "Income" -> {
+            selectedSection == "Income" -> {
                 IncomeScreen(orders = orders, dark = dark)
+            }
+
+            selectedSection == "Finance" -> {
+                FinanceScreen(
+                    orders = orders,
+                    dark = dark,
+                    onOpenAnalytics = { selectedSection = "Analytics" },
+                    onMenu = { scope.launch { drawerState.open() } }
+                )
+            }
+
+            selectedSection == "Goals" -> {
+                GoalsForecastScreen(
+                    dark = dark,
+                    onMenu = { scope.launch { drawerState.open() } }
+                )
+            }
+
+            selectedSection == "Analytics" -> {
+                AnalyticsScreen(
+                    dark = dark,
+                    onMenu = { scope.launch { drawerState.open() } }
+                )
+            }
+
+            selectedSection == "Notepad" -> {
+                NotepadScreen(dark = dark, onMenu = { scope.launch { drawerState.open() } })
+            }
+
+            selectedSection == "Calculator" -> {
+                CalculatorScreen(dark = dark, onMenu = { scope.launch { drawerState.open() } })
+            }
+
+            selectedSection != "Home" -> {
+                BusinessModuleComingSoon(
+                    section = selectedSection,
+                    dark = dark,
+                    onOpenMenu = { scope.launch { drawerState.open() } }
+                )
             }
 
             visibleOrders.isEmpty() -> {
@@ -1329,6 +1461,14 @@ fun OrdersScreen(
                 }
             }
         }
+       }
+      } else {
+        BusinessModuleComingSoon(
+            section = selectedSection,
+            dark = dark,
+            onOpenMenu = { scope.launch { drawerState.open() } }
+        )
+      }
     }
 
     // SETTINGS DIALOG
@@ -1546,8 +1686,385 @@ fun OrdersScreen(
 }
 
 // ---------------------------------------------------------
-// INCOME DASHBOARD AND FOREVER HISTORY
+// BUSINESS SUITE NAVIGATION COMPONENTS
 // ---------------------------------------------------------
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MVStoreDrawerItem(
+    emoji: String,
+    label: String,
+    selected: Boolean,
+    dark: Boolean,
+    onClick: () -> Unit
+) {
+    NavigationDrawerItem(
+        label = {
+            Text(
+                label,
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            )
+        },
+        icon = { Text(emoji, fontSize = 18.sp) },
+        selected = selected,
+        onClick = onClick,
+        modifier = Modifier.padding(vertical = 2.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = NavigationDrawerItemDefaults.colors(
+            selectedContainerColor = if (dark) Color(0xFF59416F) else Color(0xFFDCC9F0),
+            unselectedContainerColor = Color.Transparent,
+            selectedTextColor = if (dark) Color.White else DeepViolet,
+            unselectedTextColor = if (dark) Color(0xFFF3EAFB) else Ink,
+            selectedIconColor = if (dark) Color.White else DeepViolet,
+            unselectedIconColor = if (dark) Color(0xFFF3EAFB) else Ink
+        )
+    )
+}
+
+@Composable
+private fun BusinessModuleComingSoon(
+    section: String,
+    dark: Boolean,
+    onOpenMenu: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onOpenMenu, modifier = Modifier.size(42.dp)) { Text("☰", fontSize = 25.sp, color = if (dark) Color.White else DeepViolet) }
+            Text(section, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = if (dark) Color.White else Ink)
+        }
+        Box(Modifier.fillMaxSize().padding(18.dp), contentAlignment = Alignment.Center) {
+            GlassPanel(Modifier.fillMaxWidth(), dark = dark) {
+                Text(section, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (dark) Color.White else Ink)
+                Text("This section is not implemented in this version yet.", color = if (dark) Color.LightGray else Muted)
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------
+// GOALS & FORECASTS
+// ---------------------------------------------------------
+
+private data class BusinessGoal(
+    val id: String,
+    val title: String,
+    val target: Double,
+    val saved: Double,
+    val dueDate: String,
+    val createdAt: Long
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GoalsForecastScreen(dark: Boolean, onMenu: () -> Unit) {
+    val goalCollection = remember { db.collection("business_goals") }
+    var goals by remember { mutableStateOf<List<BusinessGoal>>(emptyList()) }
+    var ledger by remember { mutableStateOf<List<DocumentSnapshot>>(emptyList()) }
+    var finance by remember { mutableStateOf<List<DocumentSnapshot>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var message by remember { mutableStateOf("") }
+    var editingId by remember { mutableStateOf<String?>(null) }
+    var title by remember { mutableStateOf("") }
+    var targetText by remember { mutableStateOf("") }
+    var savedText by remember { mutableStateOf("0") }
+    var dueDate by remember { mutableStateOf("") }
+    var showEditor by remember { mutableStateOf(false) }
+    var deletingId by remember { mutableStateOf<String?>(null) }
+    val ink = if (dark) Color.White else Ink
+    val muted = if (dark) Color.LightGray else Muted
+
+    DisposableEffect(Unit) {
+        val a = goalCollection.addSnapshotListener { snap, err ->
+            if (err != null) message = "Could not load goals: ${err.localizedMessage}"
+            else goals = snap?.documents.orEmpty().mapNotNull { d ->
+                val target = (d.get("target") as? Number)?.toDouble() ?: return@mapNotNull null
+                BusinessGoal(d.id, d.getString("title") ?: "Untitled goal", target,
+                    (d.get("saved") as? Number)?.toDouble() ?: 0.0,
+                    d.getString("dueDate") ?: "", (d.getLong("createdAt") ?: 0L))
+            }.sortedByDescending { it.createdAt }
+        }
+        val b = db.collection("income_ledger").addSnapshotListener { snap, _ -> ledger = snap?.documents.orEmpty(); loading = false }
+        val c = db.collection("finance_entries").addSnapshotListener { snap, _ -> finance = snap?.documents.orEmpty() }
+        onDispose { a.remove(); b.remove(); c.remove() }
+    }
+
+    val now = Calendar.getInstance()
+    val currentMonth = now.get(Calendar.MONTH)
+    val currentYear = now.get(Calendar.YEAR)
+    fun monthKey(ts: Timestamp?): Pair<Int, Int>? {
+        if (ts == null) return null
+        val cal = Calendar.getInstance().apply { time = ts.toDate() }
+        return cal.get(Calendar.YEAR) to cal.get(Calendar.MONTH)
+    }
+    val monthlyIncome = ledger.filter { monthKey(it.getTimestamp("deliveredAt")) == (currentYear to currentMonth) }
+        .sumOf { (it.get("amount") as? Number)?.toDouble() ?: 0.0 }
+    val monthlyExpense = finance.filter { it.getString("kind") == "expense" && monthKey(it.getTimestamp("date")) == (currentYear to currentMonth) }
+        .sumOf { (it.get("amount") as? Number)?.toDouble() ?: 0.0 }
+    val monthlyNet = monthlyIncome - monthlyExpense
+    val monthTotals = (0..2).map { offset ->
+        val cal = Calendar.getInstance().apply { add(Calendar.MONTH, -offset) }
+        val key = cal.get(Calendar.YEAR) to cal.get(Calendar.MONTH)
+        val inc = ledger.filter { monthKey(it.getTimestamp("deliveredAt")) == key }
+            .sumOf { (it.get("amount") as? Number)?.toDouble() ?: 0.0 }
+        val exp = finance.filter { it.getString("kind") == "expense" && monthKey(it.getTimestamp("date")) == key }
+            .sumOf { (it.get("amount") as? Number)?.toDouble() ?: 0.0 }
+        inc - exp
+    }
+    val forecast = monthTotals.average().coerceAtLeast(0.0)
+
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onMenu, modifier = Modifier.size(42.dp)) { Text("☰", fontSize = 25.sp, color = if (dark) Color.White else DeepViolet) }
+            Text("Goals & Forecasts", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = ink)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { editingId = null; title = ""; targetText = ""; savedText = "0"; dueDate = ""; showEditor = true }) { Text("+ Goal", color = Violet) }
+        }
+        LazyColumn(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                GlassPanel(Modifier.fillMaxWidth(), dark = dark) {
+                    Text("THIS MONTH", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = muted)
+                    Text(formatMoney(monthlyNet), fontSize = 27.sp, fontWeight = FontWeight.Bold, color = if (monthlyNet >= 0) (if (dark) Color(0xFFB9E8CE) else Color(0xFF287A55)) else Color(0xFFE58A9A))
+                    Text("Delivered income ${formatMoney(monthlyIncome)}  ·  Expenses ${formatMoney(monthlyExpense)}", fontSize = 11.sp, color = muted)
+                }
+            }
+            item {
+                GlassPanel(Modifier.fillMaxWidth(), dark = dark) {
+                    Text("MONTHLY FORECAST", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = muted)
+                    Text(formatMoney(forecast), fontSize = 25.sp, fontWeight = FontWeight.Bold, color = ink)
+                    Text("Estimated monthly net based on the latest 3 calendar months of delivered income minus recorded expenses. This is an estimate, not guaranteed income.", fontSize = 11.sp, color = muted)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Next 3 months", color = muted, fontSize = 12.sp)
+                        Text(formatMoney(forecast * 3), color = ink, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            item { Text("YOUR GOALS", fontWeight = FontWeight.Bold, color = ink, modifier = Modifier.padding(top = 3.dp)) }
+            if (loading) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Violet) } }
+            if (!loading && goals.isEmpty()) item {
+                GlassPanel(Modifier.fillMaxWidth(), dark = dark) { Text("No goals yet", fontWeight = FontWeight.Bold, color = ink); Text("Create a savings, sales or business target to track your progress.", color = muted, fontSize = 12.sp) }
+            }
+            items(goals, key = { it.id }) { goal ->
+                val progress = if (goal.target > 0) (goal.saved / goal.target).coerceIn(0.0, 1.0).toFloat() else 0f
+                GlassPanel(Modifier.fillMaxWidth(), dark = dark) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(goal.title, fontWeight = FontWeight.Bold, color = ink)
+                            Text("${formatMoney(goal.saved)} of ${formatMoney(goal.target)}", fontSize = 12.sp, color = muted)
+                        }
+                        Text("${(progress * 100).toInt()}%", fontWeight = FontWeight.Bold, color = Violet)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape), color = Violet, trackColor = if (dark) Color(0xFF51445D) else Color(0xFFE5D9F1))
+                    if (goal.dueDate.isNotBlank()) Text("Target date: ${goal.dueDate}", fontSize = 11.sp, color = muted, modifier = Modifier.padding(top = 6.dp))
+                    Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                        TextButton(onClick = { editingId = goal.id; title = goal.title; targetText = goal.target.toString(); savedText = goal.saved.toString(); dueDate = goal.dueDate; showEditor = true }) { Text("Edit") }
+                        TextButton(onClick = { deletingId = goal.id }) { Text("Delete", color = Color(0xFFCF6679)) }
+                    }
+                }
+            }
+            if (message.isNotBlank()) item { Text(message, color = muted, fontSize = 11.sp) }
+        }
+    }
+
+    if (showEditor) AlertDialog(
+        onDismissRequest = { showEditor = false },
+        title = { Text(if (editingId == null) "Create goal" else "Edit goal") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Goal name") }, singleLine = true)
+                OutlinedTextField(value = targetText, onValueChange = { targetText = it }, label = { Text("Target amount (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(value = savedText, onValueChange = { savedText = it }, label = { Text("Current progress (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(value = dueDate, onValueChange = { dueDate = it }, label = { Text("Target date (optional, e.g. 31/03/2027)") }, singleLine = true)
+            }
+        },
+        confirmButton = { TextButton(onClick = {
+            val target = targetText.toDoubleOrNull(); val saved = savedText.toDoubleOrNull()
+            if (title.isBlank() || target == null || target <= 0 || saved == null || saved < 0) message = "Enter a name, a valid target and non-negative progress."
+            else {
+                val data = hashMapOf<String, Any>("title" to title.trim(), "target" to target, "saved" to saved, "dueDate" to dueDate.trim(), "updatedAt" to System.currentTimeMillis())
+                val task = if (editingId == null) goalCollection.add(data.apply { put("createdAt", System.currentTimeMillis()) }) else goalCollection.document(editingId!!).set(data, SetOptions.merge())
+                task.addOnSuccessListener { message = "Goal saved"; showEditor = false }.addOnFailureListener { message = "Save failed: ${it.localizedMessage}" }
+            }
+        }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = { showEditor = false }) { Text("Cancel") } }
+    )
+    if (deletingId != null) AlertDialog(
+        onDismissRequest = { deletingId = null },
+        title = { Text("Delete this goal?") },
+        text = { Text("This removes the goal and its progress record. It does not change your income or expenses.") },
+        confirmButton = { TextButton(onClick = { val id = deletingId!!; goalCollection.document(id).delete().addOnSuccessListener { message = "Goal deleted" }.addOnFailureListener { message = "Delete failed: ${it.localizedMessage}" }; deletingId = null }) { Text("Delete", color = Color(0xFFCF6679)) } },
+        dismissButton = { TextButton(onClick = { deletingId = null }) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun NotepadScreen(dark: Boolean, onMenu: () -> Unit) {
+    var notes by remember { mutableStateOf<List<BusinessNote>>(emptyList()) }
+    var search by remember { mutableStateOf("") }
+    var selectedId by remember { mutableStateOf<String?>(null) }
+    var title by remember { mutableStateOf("") }
+    var body by remember { mutableStateOf("") }
+    var pinned by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
+    var status by remember { mutableStateOf("") }
+    val noteCollection = remember { db.collection("business_notes") }
+
+    DisposableEffect(Unit) {
+        val registration = noteCollection.addSnapshotListener { snapshot, error ->
+            if (error != null) status = "Could not load notes: ${error.localizedMessage}"
+            else notes = snapshot?.documents?.map { doc ->
+                BusinessNote(
+                    id = doc.id,
+                    title = doc.getString("title") ?: "Untitled",
+                    body = doc.getString("body") ?: "",
+                    pinned = doc.getBoolean("pinned") ?: false,
+                    updated = doc.getTimestamp("updatedAt")?.toDate()?.time ?: 0L
+                )
+            }?.sortedWith(compareByDescending<BusinessNote> { it.pinned }.thenByDescending { it.updated }) ?: emptyList()
+            loading = false
+        }
+        onDispose { registration.remove() }
+    }
+
+    // Debounced cloud autosave. A blank new note is not written until content exists.
+    LaunchedEffect(selectedId, title, body, pinned) {
+        val id = selectedId ?: return@LaunchedEffect
+        if (title.isBlank() && body.isBlank()) return@LaunchedEffect
+        kotlinx.coroutines.delay(650)
+        noteCollection.document(id).set(
+            mapOf("title" to title.ifBlank { "Untitled" }, "body" to body,
+                "pinned" to pinned, "updatedAt" to Timestamp.now()),
+            SetOptions.merge()
+        ).addOnFailureListener { status = "Autosave failed: ${it.localizedMessage}" }
+    }
+
+    val filtered = notes.filter {
+        it.title.contains(search, true) || it.body.contains(search, true)
+    }
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onMenu, modifier = Modifier.size(42.dp)) { Text("☰", fontSize = 25.sp, color = if (dark) Color.White else DeepViolet) }
+            Text("Notepad", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = if (dark) Color.White else Ink)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = {
+                val ref = noteCollection.document()
+                selectedId = ref.id; title = ""; body = ""; pinned = false; status = "New note"
+            }) { Text("+ New note", color = if (dark) Color(0xFFE2C9FF) else DeepViolet) }
+        }
+        OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp), singleLine = true, placeholder = { Text("Search notes") }, shape = RoundedCornerShape(18.dp))
+        if (selectedId != null) {
+            GlassPanel(Modifier.fillMaxWidth().padding(12.dp), dark = dark) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Edit note", fontWeight = FontWeight.Bold, color = if (dark) Color.White else Ink)
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { pinned = !pinned }) { Text(if (pinned) "★ Pinned" else "☆ Pin") }
+                    TextButton(onClick = { selectedId = null }) { Text("Close") }
+                }
+                OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Title") })
+                OutlinedTextField(body, { body = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp), label = { Text("Write your note…") })
+                Text("Autosaves to your business notes", fontSize = 11.sp, color = if (dark) Color.LightGray else Muted)
+                TextButton(onClick = {
+                    val id = selectedId ?: return@TextButton
+                    noteCollection.document(id).delete().addOnSuccessListener { selectedId = null; status = "Note deleted" }
+                        .addOnFailureListener { status = "Delete failed: ${it.localizedMessage}" }
+                }) { Text("Delete note", color = Color(0xFFCF6679)) }
+            }
+        }
+        if (status.isNotBlank()) Text(status, modifier = Modifier.padding(horizontal = 16.dp), fontSize = 11.sp, color = if (dark) Color.LightGray else Muted)
+        if (loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Violet) }
+        else if (filtered.isEmpty()) Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("No notes yet. Tap + New note to begin.", color = if (dark) Color.LightGray else Muted) }
+        else LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            items(filtered, key = { it.id }) { note ->
+                GlassPanel(Modifier.fillMaxWidth(), dark = dark) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text((if (note.pinned) "★  " else "") + note.title, fontWeight = FontWeight.Bold, color = if (dark) Color.White else Ink)
+                            Text(note.body.ifBlank { "No additional text" }, maxLines = 2, color = if (dark) Color.LightGray else Muted, fontSize = 12.sp)
+                        }
+                        TextButton(onClick = { selectedId = note.id; title = note.title; body = note.body; pinned = note.pinned }) { Text("Open") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class BusinessNote(val id: String, val title: String, val body: String, val pinned: Boolean, val updated: Long)
+
+@Composable
+private fun CalculatorScreen(dark: Boolean, onMenu: () -> Unit) {
+    var expression by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf("0") }
+    var error by remember { mutableStateOf("") }
+    var history by remember { mutableStateOf(listOf<String>()) }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val keys = listOf("7", "8", "9", "÷", "4", "5", "6", "×", "1", "2", "3", "−", "0", ".", "%", "+")
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onMenu, modifier = Modifier.size(42.dp)) { Text("☰", fontSize = 25.sp, color = if (dark) Color.White else DeepViolet) }
+            Text("Calculator", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = if (dark) Color.White else Ink)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(result)) }) { Text("Copy") }
+        }
+        GlassPanel(Modifier.fillMaxWidth().padding(horizontal = 14.dp), dark = dark) {
+            Text(expression.ifBlank { "0" }, modifier = Modifier.fillMaxWidth(), fontSize = 20.sp, color = if (dark) Color.LightGray else Muted, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            Text(result, modifier = Modifier.fillMaxWidth(), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = if (dark) Color.White else Ink, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            if (error.isNotBlank()) Text(error, color = Color(0xFFCF6679), fontSize = 12.sp)
+        }
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("AC", "⌫", "(", ")").forEach { key ->
+                    Button(onClick = { when (key) { "AC" -> { expression = ""; result = "0"; error = "" }; "⌫" -> expression = expression.dropLast(1); else -> expression += key } }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = if (dark) Color(0xFF59416F) else Color(0xFFDCC9F0))) { Text(key, color = if (dark) Color.White else DeepViolet) }
+                }
+            }
+            keys.chunked(4).forEach { rowKeys -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowKeys.forEach { key -> Button(onClick = { expression += when (key) { "÷" -> "/"; "×" -> "*"; "−" -> "-"; else -> key }; error = "" }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = if (key in listOf("÷", "×", "−", "+", "%")) Violet else if (dark) Color(0xFF3D3348) else Color(0xFFF5F0FA))) { Text(key, color = if (key in listOf("÷", "×", "−", "+", "%")) Color.White else if (dark) Color.White else Ink, fontSize = 19.sp) } }
+            } }
+            Button(onClick = {
+                try {
+                    val value = SimpleMathParser(expression).parse()
+                    result = if (value.isFinite()) String.format(Locale.US, "%.8f", value).trimEnd('0').trimEnd('.') else "Error"
+                    history = (listOf("$expression = $result") + history).take(12); error = ""
+                } catch (_: Exception) { error = "Check the expression" }
+            }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = DeepViolet)) { Text("=  Calculate", color = Color.White, fontSize = 17.sp) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("GST +18%", "GST −18%", "Discount 10%").forEach { action ->
+                    OutlinedButton(onClick = {
+                        val base = result.toDoubleOrNull() ?: expression.toDoubleOrNull()
+                        if (base == null) error = "Calculate or enter an amount first" else {
+                            val v = when (action) { "GST +18%" -> base * 1.18; "GST −18%" -> base / 1.18; else -> base * .90 }
+                            result = String.format(Locale.US, "%.2f", v); expression = "₹${String.format(Locale.US, "%.2f", base)} · $action"; history = (listOf("$expression = $result") + history).take(12); error = ""
+                        }
+                    }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 3.dp)) { Text(action, fontSize = 10.sp) }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text("History", fontWeight = FontWeight.Bold, color = if (dark) Color.White else Ink); Spacer(Modifier.weight(1f)); TextButton(onClick = { history = emptyList() }) { Text("Clear") } }
+        LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) { items(history) { Text(it, modifier = Modifier.fillMaxWidth().clickable { result = it.substringAfter("= ", result) }.padding(vertical = 5.dp), color = if (dark) Color.LightGray else Muted, fontSize = 12.sp) } }
+    }
+}
+
+private class SimpleMathParser(private val source: String) {
+    private var pos = 0
+    fun parse(): Double { val value = expression(); skip(); if (pos != source.length) error("Unexpected input"); return value }
+    private fun skip() { while (pos < source.length && source[pos].isWhitespace()) pos++ }
+    private fun eat(c: Char): Boolean { skip(); if (pos < source.length && source[pos] == c) { pos++; return true }; return false }
+    private fun expression(): Double { var v = term(); while (true) { v = when { eat('+') -> v + term(); eat('-') -> v - term(); else -> return v } } }
+    private fun term(): Double { var v = factor(); while (true) { v = when { eat('*') -> v * factor(); eat('/') -> v / factor(); else -> return v } } }
+    private fun factor(): Double {
+        if (eat('+')) return factor(); if (eat('-')) return -factor()
+        val v = if (eat('(')) expression().also { if (!eat(')')) error("Missing )") } else {
+            skip(); val start = pos
+            while (pos < source.length && (source[pos].isDigit() || source[pos] == '.')) pos++
+            if (start == pos) error("Number expected")
+            source.substring(start, pos).toDouble()
+        }
+        return if (eat('%')) v / 100.0 else v
+    }
+}
+
 
 @Composable
 fun IncomeScreen(
@@ -2616,7 +3133,6 @@ fun StatusPill(status: String) {
 // ---------------------------------------------------------
 // ORDER ACTIONS
 // ---------------------------------------------------------
-
 @Composable
 fun OrderActionsDialog(
     order: DocumentSnapshot,
@@ -2730,3 +3246,1150 @@ fun OrderActionsDialog(
         }
     )
 }
+
+// ---------------------------------------------------------
+// BUSINESS SUITE: FINANCE AND ANALYTICS (MERGED)
+// ---------------------------------------------------------
+private const val FINANCE_ENTRIES = "finance_entries"
+private const val SUITE_LEDGER = "income_ledger"
+private val SuiteViolet = Color(0xFF9368CC)
+private val SuiteDeepViolet = Color(0xFF65439A)
+private val SuiteInk = Color(0xFF30243F)
+private val SuiteMuted = Color(0xFF786B87)
+private const val CHART_HISTORY = "chart_history"
+
+private data class FinanceEntry(
+    val id: String,
+    val kind: String,
+    val title: String,
+    val category: String,
+    val amount: Double,
+    val date: Timestamp,
+    val note: String
+)
+
+private fun DocumentSnapshot.toFinanceEntry(): FinanceEntry? {
+    val amount = (get("amount") as? Number)?.toDouble() ?: return null
+    val date = getTimestamp("date") ?: Timestamp.now()
+    return FinanceEntry(
+        id,
+        getString("kind") ?: "expense",
+        getString("title") ?: "Untitled",
+        getString("category") ?: "Other",
+        amount,
+        date,
+        getString("note") ?: ""
+    )
+}
+
+@Composable
+fun FinanceScreen(
+    orders: List<DocumentSnapshot>,
+    dark: Boolean,
+    onOpenAnalytics: () -> Unit,
+    onMenu: () -> Unit
+) {
+    var entries by remember { mutableStateOf<List<FinanceEntry>>(emptyList()) }
+    var ledger by remember { mutableStateOf<List<DocumentSnapshot>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var editor by remember { mutableStateOf<FinanceEntry?>(null) }
+    var newKind by remember { mutableStateOf("income") }
+    var showEditor by remember { mutableStateOf(false) }
+    var deleteTarget by remember { mutableStateOf<FinanceEntry?>(null) }
+    var message by remember { mutableStateOf("") }
+
+    DisposableEffect(Unit) {
+        val a = db.collection(FINANCE_ENTRIES)
+            .orderBy("date", Query.Direction.DESCENDING)
+            .addSnapshotListener { s, _ ->
+                entries = s?.documents?.mapNotNull {
+                    it.toFinanceEntry()
+                } ?: emptyList()
+                loading = false
+            }
+
+        val b = db.collection(SUITE_LEDGER)
+            .orderBy("deliveredAt", Query.Direction.DESCENDING)
+            .addSnapshotListener { s, _ ->
+                ledger = s?.documents ?: emptyList()
+            }
+
+        onDispose {
+            a.remove()
+            b.remove()
+        }
+    }
+
+    val delivered = ledger.sumOf {
+        (it.get("amount") as? Number)?.toDouble() ?: 0.0
+    }
+
+    val manualIncome = entries
+        .filter { it.kind == "income" }
+        .sumOf { it.amount }
+
+    val expenses = entries
+        .filter { it.kind == "expense" }
+        .sumOf { it.amount }
+
+    val totalIncome = delivered + manualIncome
+    val balance = totalIncome - expenses
+
+    val monthEntries = entries.filter {
+        sameMonth(it.date.toDate(), Date())
+    }
+
+    val monthIncome = ledger.filter {
+        sameMonth(
+            (it.getTimestamp("deliveredAt")
+                ?: it.getTimestamp("at"))?.toDate() ?: Date(0),
+            Date()
+        )
+    }.sumOf {
+        (it.get("amount") as? Number)?.toDouble() ?: 0.0
+    } + monthEntries
+        .filter { it.kind == "income" }
+        .sumOf { it.amount }
+
+    val monthExpense = monthEntries
+        .filter { it.kind == "expense" }
+        .sumOf { it.amount }
+
+    val textColor = if (dark) {
+        Color(0xFFF8F2FF)
+    } else {
+        Color(0xFF30243F)
+    }
+
+    val muted = if (dark) {
+        Color(0xFFBDB0CE)
+    } else {
+        Color(0xFF786B87)
+    }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(14.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        item {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onMenu) {
+                    Text("☰", fontSize = 22.sp, color = SuiteViolet)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Your Money 💜",
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = textColor
+                    )
+                    Text(
+                        "Take control of your business finances",
+                        color = muted,
+                        fontSize = 13.sp
+                    )
+                }
+
+                Text(
+                    "₹",
+                    fontSize = 26.sp,
+                    color = SuiteViolet,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        item {
+            GlassPanel(Modifier.fillMaxWidth(), dark) {
+                Text("Total Balance", color = muted, fontSize = 14.sp)
+
+                Text(
+                    formatMoney(balance),
+                    color = if (balance >= 0) {
+                        Color(0xFF54DFA0)
+                    } else {
+                        Color(0xFFE86D9B)
+                    },
+                    fontSize = 34.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+
+                Text(
+                    "Delivered income + manual income − expenses",
+                    color = muted,
+                    fontSize = 11.sp
+                )
+
+                Spacer(Modifier.height(12.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Button(
+                        onClick = {
+                            newKind = "income"
+                            editor = null
+                            showEditor = true
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SuiteDeepViolet
+                        )
+                    ) {
+                        Text("＋ Add Income")
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            newKind = "expense"
+                            editor = null
+                            showEditor = true
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("− Add Expense")
+                    }
+                }
+            }
+        }
+
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                SummaryTile(
+                    "Income",
+                    formatMoney(monthIncome),
+                    "This month",
+                    Color(0xFF50D99A),
+                    dark,
+                    Modifier.weight(1f)
+                )
+
+                SummaryTile(
+                    "Expenses",
+                    formatMoney(monthExpense),
+                    "This month",
+                    Color(0xFFE76A9A),
+                    dark,
+                    Modifier.weight(1f)
+                )
+
+                SummaryTile(
+                    "Savings",
+                    formatMoney(monthIncome - monthExpense),
+                    "This month",
+                    Color(0xFF72AFFF),
+                    dark,
+                    Modifier.weight(1f)
+                )
+            }
+        }
+
+        item {
+            GlassPanel(Modifier.fillMaxWidth(), dark) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Cash Flow",
+                            color = textColor,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "Income and expenses trend",
+                            color = muted,
+                            fontSize = 11.sp
+                        )
+                    }
+
+                    TextButton(onClick = onOpenAnalytics) {
+                        Text("Insights ↗")
+                    }
+                }
+
+                val points = (0..6).map { i ->
+                    val day = Date(
+                        System.currentTimeMillis() - (6 - i) * 86400000L
+                    )
+
+                    val inc = entries
+                        .filter {
+                            it.kind == "income" &&
+                                sameDay(it.date.toDate(), day)
+                        }
+                        .sumOf { it.amount } +
+                        ledger.filter {
+                            sameDay(
+                                (
+                                    it.getTimestamp("deliveredAt")
+                                        ?: it.getTimestamp("at")
+                                )?.toDate() ?: Date(0),
+                                day
+                            )
+                        }.sumOf {
+                            (it.get("amount") as? Number)?.toDouble() ?: 0.0
+                        }
+
+                    val exp = entries
+                        .filter {
+                            it.kind == "expense" &&
+                                sameDay(it.date.toDate(), day)
+                        }
+                        .sumOf { it.amount }
+
+                    Pair(inc, exp)
+                }
+
+                FinanceLineGraph(
+                    points.map { it.first },
+                    points.map { it.second },
+                    dark,
+                    Modifier.fillMaxWidth().height(170.dp)
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    LegendDot("Income", Color(0xFF50D99A))
+                    LegendDot("Expenses", Color(0xFFE76A9A))
+                }
+            }
+        }
+
+        item {
+            GlassPanel(Modifier.fillMaxWidth(), dark) {
+                Text(
+                    "Recent Transactions",
+                    color = textColor,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    "Manual entries are editable at any time. " +
+                        "Delivered-order income stays safely linked to its permanent ledger.",
+                    color = muted,
+                    fontSize = 11.sp
+                )
+            }
+        }
+
+        if (loading) {
+            item {
+                CircularProgressIndicator()
+            }
+        }
+
+        if (entries.isEmpty() && !loading) {
+            item {
+                GlassPanel(Modifier.fillMaxWidth(), dark) {
+                    Text("No manual transactions yet", color = textColor)
+                    Text(
+                        "Use Add Income or Add Expense to start your records.",
+                        color = muted
+                    )
+                }
+            }
+        }
+
+        items(entries, key = { it.id }) { entry ->
+            GlassPanel(Modifier.fillMaxWidth(), dark) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            entry.title,
+                            color = textColor,
+                            fontWeight = FontWeight.SemiBold
+                        )
+
+                        Text(
+                            "${entry.category} • ${
+                                SimpleDateFormat(
+                                    "dd MMM yyyy",
+                                    Locale.getDefault()
+                                ).format(entry.date.toDate())
+                            }",
+                            color = muted,
+                            fontSize = 11.sp
+                        )
+                    }
+
+                    Text(
+                        (if (entry.kind == "income") "+" else "−") +
+                            formatMoney(entry.amount),
+                        color = if (entry.kind == "income") {
+                            Color(0xFF50D99A)
+                        } else {
+                            Color(0xFFE76A9A)
+                        },
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.End,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    TextButton(
+                        onClick = {
+                            editor = entry
+                            newKind = entry.kind
+                            showEditor = true
+                        }
+                    ) {
+                        Text("Edit")
+                    }
+
+                    TextButton(onClick = { deleteTarget = entry }) {
+                        Text("Delete", color = Color(0xFFE76A9A))
+                    }
+                }
+            }
+        }
+    }
+
+    if (showEditor) {
+        TransactionEditor(
+            dark,
+            newKind,
+            editor,
+            onDismiss = { showEditor = false },
+            onSave = { title, category, amount, note, date ->
+                val data = hashMapOf<String, Any>(
+                    "kind" to newKind,
+                    "title" to title,
+                    "category" to category,
+                    "amount" to amount,
+                    "note" to note,
+                    "date" to Timestamp(date),
+                    "updatedAt" to Timestamp.now()
+                )
+
+                val ref = editor?.let {
+                    db.collection(FINANCE_ENTRIES).document(it.id)
+                } ?: db.collection(FINANCE_ENTRIES).document()
+
+                if (editor == null) {
+                    data["createdAt"] = Timestamp.now()
+                }
+
+                ref.set(data)
+                    .addOnSuccessListener {
+                        message = "Transaction saved"
+                    }
+                    .addOnFailureListener {
+                        message = it.localizedMessage ?: "Save failed"
+                    }
+
+                showEditor = false
+            }
+        )
+    }
+
+    deleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Delete transaction?") },
+            text = {
+                Text(
+                    "${target.title} • ${formatMoney(target.amount)} " +
+                        "will be permanently deleted. Your delivered-order income " +
+                        "will not be affected."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        db.collection(FINANCE_ENTRIES)
+                            .document(target.id)
+                            .delete()
+                        deleteTarget = null
+                    }
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (message.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { message = "" },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = { message = "" }) {
+                    Text("OK")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SummaryTile(
+    title: String,
+    amount: String,
+    subtitle: String,
+    tint: Color,
+    dark: Boolean,
+    modifier: Modifier
+) {
+    GlassPanel(modifier, dark) {
+        Text(
+            title,
+            color = if (dark) Color(0xFFBDB0CE) else SuiteMuted,
+            fontSize = 11.sp
+        )
+        Text(
+            amount,
+            color = tint,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            subtitle,
+            color = if (dark) Color(0xFFBDB0CE) else SuiteMuted,
+            fontSize = 9.sp
+        )
+    }
+}
+
+@Composable
+fun AnalyticsScreen(dark: Boolean, onMenu: () -> Unit) {
+    var entries by remember { mutableStateOf<List<FinanceEntry>>(emptyList()) }
+    var ledger by remember { mutableStateOf<List<DocumentSnapshot>>(emptyList()) }
+    var snapshots by remember { mutableStateOf<List<DocumentSnapshot>>(emptyList()) }
+    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf("") }
+    var openedSnapshot by remember { mutableStateOf<DocumentSnapshot?>(null) }
+
+    DisposableEffect(Unit) {
+        val a = db.collection(FINANCE_ENTRIES)
+            .orderBy("date", Query.Direction.ASCENDING)
+            .addSnapshotListener { s, _ ->
+                entries = s?.documents?.mapNotNull {
+                    it.toFinanceEntry()
+                } ?: emptyList()
+            }
+
+        val b = db.collection(SUITE_LEDGER)
+            .orderBy("deliveredAt", Query.Direction.ASCENDING)
+            .addSnapshotListener { s, _ ->
+                ledger = s?.documents ?: emptyList()
+            }
+
+        val c = db.collection(CHART_HISTORY)
+            .orderBy("savedAt", Query.Direction.DESCENDING)
+            .addSnapshotListener { s, _ ->
+                snapshots = s?.documents ?: emptyList()
+            }
+
+        onDispose {
+            a.remove()
+            b.remove()
+            c.remove()
+        }
+    }
+
+    val income = ledger.sumOf {
+        (it.get("amount") as? Number)?.toDouble() ?: 0.0
+    } + entries.filter { it.kind == "income" }.sumOf { it.amount }
+
+    val expense = entries
+        .filter { it.kind == "expense" }
+        .sumOf { it.amount }
+
+    val net = income - expense
+    val darkText = if (dark) Color.White else SuiteInk
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Analytics & Insights",
+                    color = darkText,
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onMenu) {
+                    Text("Menu")
+                }
+            }
+        }
+
+        item {
+            GlassPanel(Modifier.fillMaxWidth(), dark) {
+                Text(
+                    "Business Performance",
+                    color = darkText,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
+                Text("Lifetime overview", color = SuiteMuted, fontSize = 11.sp)
+                Text(
+                    "Income  ${formatMoney(income)}",
+                    color = Color(0xFF50D99A),
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Expenses  ${formatMoney(expense)}",
+                    color = Color(0xFFE76A9A),
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Net profit / loss  ${formatMoney(net)}",
+                    color = if (net >= 0) {
+                        Color(0xFF50D99A)
+                    } else {
+                        Color(0xFFE76A9A)
+                    },
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+        }
+
+        item {
+            GlassPanel(Modifier.fillMaxWidth(), dark) {
+                Text(
+                    "Income vs Expenses · Trend Graph",
+                    color = darkText,
+                    fontWeight = FontWeight.Bold
+                )
+
+                val inc = (0..11).map { m ->
+                    entries.filter {
+                        monthIndex(it.date.toDate()) == m &&
+                            it.kind == "income"
+                    }.sumOf { it.amount } +
+                        ledger.filter {
+                            monthIndex(
+                                (
+                                    it.getTimestamp("deliveredAt")
+                                        ?: it.getTimestamp("at")
+                                )?.toDate() ?: Date(0)
+                            ) == m
+                        }.sumOf {
+                            (it.get("amount") as? Number)?.toDouble() ?: 0.0
+                        }
+                }
+
+                val exp = (0..11).map { m ->
+                    entries.filter {
+                        monthIndex(it.date.toDate()) == m &&
+                            it.kind == "expense"
+                    }.sumOf { it.amount }
+                }
+
+                FinanceLineGraph(
+                    inc,
+                    exp,
+                    dark,
+                    Modifier.fillMaxWidth().height(190.dp)
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    LegendDot("Income", Color(0xFF50D99A))
+                    LegendDot("Expenses", Color(0xFFE76A9A))
+                }
+            }
+        }
+
+        item {
+            Button(
+                onClick = {
+                    val snap = hashMapOf<String, Any>(
+                        "savedAt" to Timestamp.now(),
+                        "income" to income,
+                        "expense" to expense,
+                        "net" to net,
+                        "entryCount" to entries.size,
+                        "ledgerCount" to ledger.size,
+                        "incomeSeries" to (
+                            entries.filter { it.kind == "income" }.map { it.amount } +
+                                ledger.map {
+                                    (it.get("amount") as? Number)?.toDouble() ?: 0.0
+                                }
+                            ),
+                        "expenseSeries" to entries
+                            .filter { it.kind == "expense" }
+                            .map { it.amount }
+                    )
+
+                    db.collection(CHART_HISTORY)
+                        .add(snap)
+                        .addOnSuccessListener {
+                            info = "Chart snapshot saved"
+                        }
+                        .addOnFailureListener {
+                            info = it.localizedMessage ?: "Unable to save chart"
+                        }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = SuiteDeepViolet
+                )
+            ) {
+                Text("＋ Save Current Chart to History")
+            }
+        }
+
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Saved Chart History",
+                    color = darkText,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    modifier = Modifier.weight(1f)
+                )
+
+                if (selected.isNotEmpty()) {
+                    TextButton(onClick = { confirmDelete = true }) {
+                        Text("Delete (${selected.size})")
+                    }
+                }
+            }
+        }
+
+        items(snapshots, key = { it.id }) { snap ->
+            val isSelected = snap.id in selected
+
+            GlassPanel(
+                Modifier.fillMaxWidth().clickable {
+                    selected = if (isSelected) {
+                        selected - snap.id
+                    } else {
+                        selected + snap.id
+                    }
+                },
+                dark
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = isSelected,
+                        onCheckedChange = {
+                            selected = if (it) {
+                                selected + snap.id
+                            } else {
+                                selected - snap.id
+                            }
+                        }
+                    )
+
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            SimpleDateFormat(
+                                "dd MMM yyyy, hh:mm a",
+                                Locale.getDefault()
+                            ).format(
+                                (snap.getTimestamp("savedAt")
+                                    ?: Timestamp.now()).toDate()
+                            ),
+                            color = darkText,
+                            fontWeight = FontWeight.SemiBold
+                        )
+
+                        Text(
+                            "Income ${
+                                formatMoney(
+                                    (snap.get("income") as? Number)?.toDouble() ?: 0.0
+                                )
+                            }  •  Expense ${
+                                formatMoney(
+                                    (snap.get("expense") as? Number)?.toDouble() ?: 0.0
+                                )
+                            }",
+                            color = SuiteMuted,
+                            fontSize = 11.sp
+                        )
+
+                        Text(
+                            "Net ${
+                                formatMoney(
+                                    (snap.get("net") as? Number)?.toDouble() ?: 0.0
+                                )
+                            }",
+                            color = SuiteViolet,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    TextButton(onClick = { openedSnapshot = snap }) {
+                        Text("Open")
+                    }
+                }
+            }
+        }
+
+        if (snapshots.isEmpty()) {
+            item {
+                Text("No saved chart history yet.", color = SuiteMuted)
+            }
+        }
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete saved charts?") },
+            text = {
+                Text(
+                    "Delete ${selected.size} selected chart snapshot(s)? " +
+                        "This does not delete financial transactions."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val batch = db.batch()
+                        selected.forEach {
+                            batch.delete(db.collection(CHART_HISTORY).document(it))
+                        }
+                        batch.commit()
+                        selected = emptySet()
+                        confirmDelete = false
+                    }
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    openedSnapshot?.let { snap ->
+        val inc = (snap.get("incomeSeries") as? List<*>)
+            ?.mapNotNull { (it as? Number)?.toDouble() }
+            ?: emptyList()
+
+        val exp = (snap.get("expenseSeries") as? List<*>)
+            ?.mapNotNull { (it as? Number)?.toDouble() }
+            ?: emptyList()
+
+        AlertDialog(
+            onDismissRequest = { openedSnapshot = null },
+            title = {
+                Text(
+                    "Saved chart · ${
+                        SimpleDateFormat(
+                            "dd MMM yyyy",
+                            Locale.getDefault()
+                        ).format(
+                            (snap.getTimestamp("savedAt")
+                                ?: Timestamp.now()).toDate()
+                        )
+                    }"
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Income ${
+                            formatMoney(
+                                (snap.get("income") as? Number)?.toDouble() ?: 0.0
+                            )
+                        }",
+                        color = Color(0xFF50D99A)
+                    )
+                    Text(
+                        "Expenses ${
+                            formatMoney(
+                                (snap.get("expense") as? Number)?.toDouble() ?: 0.0
+                            )
+                        }",
+                        color = Color(0xFFE76A9A)
+                    )
+                    Text(
+                        "Net ${
+                            formatMoney(
+                                (snap.get("net") as? Number)?.toDouble() ?: 0.0
+                            )
+                        }"
+                    )
+                    FinanceLineGraph(
+                        inc,
+                        exp,
+                        dark,
+                        Modifier.fillMaxWidth().height(150.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { openedSnapshot = null }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+
+    if (info.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { info = "" },
+            text = { Text(info) },
+            confirmButton = {
+                TextButton(onClick = { info = "" }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun FinanceLineGraph(
+    first: List<Double>,
+    second: List<Double>,
+    dark: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier) {
+        val all = first + second
+        val max = (all.maxOrNull() ?: 0.0).coerceAtLeast(1.0)
+
+        val left = 12f
+        val right = size.width - 12f
+        val top = 12f
+        val bottom = size.height - 14f
+
+        repeat(4) { i ->
+            val y = top + (bottom - top) * i / 3f
+            drawLine(
+                Color.Gray.copy(alpha = .22f),
+                Offset(left, y),
+                Offset(right, y),
+                1.dp.toPx()
+            )
+        }
+
+        fun drawSeries(values: List<Double>, color: Color) {
+            if (values.isEmpty()) return
+
+            val path = Path()
+
+            values.forEachIndexed { i, v ->
+                val x = if (values.size == 1) {
+                    (left + right) / 2
+                } else {
+                    left + (right - left) * i / (values.size - 1)
+                }
+
+                val y = bottom - ((v / max).toFloat() * (bottom - top))
+
+                if (i == 0) {
+                    path.moveTo(x, y)
+                } else {
+                    path.lineTo(x, y)
+                }
+            }
+
+            drawPath(
+                path,
+                color,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                    width = 3.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = androidx.compose.ui.graphics.StrokeJoin.Round
+                )
+            )
+
+            values.forEachIndexed { i, v ->
+                val x = if (values.size == 1) {
+                    (left + right) / 2
+                } else {
+                    left + (right - left) * i / (values.size - 1)
+                }
+
+                val y = bottom - ((v / max).toFloat() * (bottom - top))
+                drawCircle(color, 4.dp.toPx(), Offset(x, y))
+            }
+        }
+
+        drawSeries(first, Color(0xFF50D99A))
+        drawSeries(second, Color(0xFFE76A9A))
+    }
+}
+
+@Composable
+private fun LegendDot(label: String, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).background(color, CircleShape))
+        Spacer(Modifier.width(5.dp))
+        Text(label, fontSize = 11.sp, color = SuiteMuted)
+    }
+}
+
+@Composable
+private fun TransactionEditor(
+    dark: Boolean,
+    kind: String,
+    existing: FinanceEntry?,
+    onDismiss: () -> Unit,
+    onSave: (String, String, Double, String, Date) -> Unit
+) {
+    var title by remember(existing?.id) {
+        mutableStateOf(existing?.title ?: "")
+    }
+
+    var category by remember(existing?.id) {
+        mutableStateOf(
+            existing?.category ?: if (kind == "income") "Sales" else "Other"
+        )
+    }
+
+    var amount by remember(existing?.id) {
+        mutableStateOf(existing?.amount?.toString() ?: "")
+    }
+
+    var note by remember(existing?.id) {
+        mutableStateOf(existing?.note ?: "")
+    }
+
+    var error by remember {
+        mutableStateOf("")
+    }
+
+    val categories = if (kind == "income") {
+        listOf("Sales", "Services", "Other income")
+    } else {
+        listOf(
+            "Materials",
+            "Packaging",
+            "Shipping",
+            "Marketing",
+            "Utilities",
+            "Other"
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                if (existing == null) {
+                    "Add ${kind.replaceFirstChar { it.uppercase() }}"
+                } else {
+                    "Edit ${kind.replaceFirstChar { it.uppercase() }}"
+                }
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    title,
+                    { title = it },
+                    label = { Text("Title") },
+                    singleLine = true
+                )
+
+                OutlinedTextField(
+                    amount,
+                    { amount = it },
+                    label = { Text("Amount (₹)") },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal
+                    ),
+                    singleLine = true
+                )
+
+                Text("Category", fontWeight = FontWeight.SemiBold)
+
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    categories.take(3).forEach { c ->
+                        FilterChip(
+                            selected = category == c,
+                            onClick = { category = c },
+                            label = { Text(c) }
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    category,
+                    { category = it },
+                    label = { Text("Category (editable)") },
+                    singleLine = true
+                )
+
+                OutlinedTextField(
+                    note,
+                    { note = it },
+                    label = { Text("Note (optional)") }
+                )
+
+                if (error.isNotBlank()) {
+                    Text(
+                        error,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val v = amount.toDoubleOrNull()
+
+                    if (
+                        title.isBlank() ||
+                        v == null ||
+                        v <= 0 ||
+                        !v.isFinite()
+                    ) {
+                        error = "Enter a title and a valid amount greater than zero."
+                    } else {
+                        onSave(
+                            title.trim(),
+                            category.trim().ifBlank { "Other" },
+                            v,
+                            note.trim(),
+                            existing?.date?.toDate() ?: Date()
+                        )
+                    }
+                }
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+private fun sameDay(a: Date, b: Date): Boolean {
+    val x = java.util.Calendar.getInstance().apply { time = a }
+    val y = java.util.Calendar.getInstance().apply { time = b }
+
+    return x.get(java.util.Calendar.YEAR) == y.get(java.util.Calendar.YEAR) &&
+        x.get(java.util.Calendar.DAY_OF_YEAR) ==
+        y.get(java.util.Calendar.DAY_OF_YEAR)
+}
+
+private fun sameMonth(a: Date, b: Date): Boolean {
+    val x = java.util.Calendar.getInstance().apply { time = a }
+    val y = java.util.Calendar.getInstance().apply { time = b }
+
+    return x.get(java.util.Calendar.YEAR) == y.get(java.util.Calendar.YEAR) &&
+        x.get(java.util.Calendar.MONTH) == y.get(java.util.Calendar.MONTH)
+}
+
+private fun monthIndex(d: Date): Int =
+    java.util.Calendar.getInstance().apply { time = d }
+        .get(java.util.Calendar.MONTH)
