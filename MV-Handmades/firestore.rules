@@ -1,24 +1,29 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
     function owner() {
       return request.auth != null
         && request.auth.token.email in [
           'vijayaganapathi0310@gmail.com',
-          'megalac30@gmail.com'
+          'megalac30@gmail.com',
+          'mvhandmadesshop@gmail.com'
         ];
     }
 
+    // SHOP SETTINGS
     match /shop/{document} {
       allow read: if true;
       allow write: if owner();
     }
 
+    // PRODUCTS
     match /products/{productId} {
       allow read: if true;
       allow write: if owner();
     }
 
+    // CUSTOMER ORDERS
     match /orders/{orderId} {
       allow create: if
         request.resource.data.keys().hasOnly([
@@ -46,10 +51,40 @@ service cloud.firestore {
         && request.resource.data.total >= 0
         && request.resource.data.status == 'new'
         && request.resource.data.payment == 'cod'
-        && request.resource.data.whatsappConsent == true
+        && request.resource.data.whatsappConsent is bool
         && request.resource.data.at == request.time;
 
       allow read, update, delete: if owner();
+    }
+
+    // PERMANENT EARNED-INCOME RECORDS
+    match /income_ledger/{entryId} {
+      allow read, create, update, delete: if owner();
+    }
+
+    // INCOME SETTINGS
+    match /income_settings/{settingsId} {
+      allow read, create, update, delete: if owner();
+    }
+
+    // FINANCE - MANUAL INCOME AND EXPENSES
+    match /finance_entries/{entryId} {
+      allow read, create, update, delete: if owner();
+    }
+
+    // ANALYTICS - SAVED GRAPH HISTORY
+    match /chart_history/{chartId} {
+      allow read, create, update, delete: if owner();
+    }
+
+    // NOTEPAD
+    match /business_notes/{noteId} {
+      allow read, create, update, delete: if owner();
+    }
+
+    // GOALS AND FORECASTS
+    match /business_goals/{goalId} {
+      allow read, create, update, delete: if owner();
     }
   }
 }
